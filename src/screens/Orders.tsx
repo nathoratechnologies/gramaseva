@@ -4,7 +4,7 @@ import { CalendarClock, MapPin, MessageCircle, Phone, ShoppingCart, Truck } from
 import { useApp, useLoad } from '../lib/app';
 import { Empty, LoadError, Loading, Screen } from '../components/ui';
 import { prettyPhone, telHref, timeAgo, waHref } from '../lib/util';
-import { ORDER_FREQS, inMonth, type Delivery, type Enquiry, type EnquiryStatus, type OrderFreq } from '../types';
+import { ORDER_FREQS, deliveryLog, inMonth, type Delivery, type Enquiry, type EnquiryStatus, type OrderFreq } from '../types';
 import { AssignDelivery, DeliveryInfo } from './Delivery';
 import { HomeLocation } from '../components/HomeLocation';
 import { RateOrder, canRateDelivery, canRateShop, reviewId } from './Reviews';
@@ -219,7 +219,10 @@ function EnquiryCard({ e, mine, d, given, onChange }: { e: Enquiry; mine: boolea
             <button className="btn sm outline" disabled={busy} onClick={() => act('done', true)}>{L('കഴിഞ്ഞു', 'Done')}</button>
             <button className="btn sm danger" disabled={busy} onClick={() => act('declined', true)}>{L('പറ്റില്ല', 'Decline')}</button>
           </>) : (
-            <button className="btn sm danger" disabled={busy} onClick={() => { if (confirm(L('ഈ ഓർഡർ റദ്ദാക്കണോ?', 'Cancel this order?'))) void act('cancelled', true); }}>{L('റദ്ദാക്കുക', 'Cancel')}</button>
+            <button className="btn sm danger" disabled={busy} onClick={() => { 
+              if (d?.status === 'picked') { toast(L('സാധനം വഴിയിലാണ്. കടയിൽ വിളിക്കുക.', 'It is already on the way. Please call the shop.')); return; }
+              if (confirm(L('ഈ ഓർഡർ റദ്ദാക്കണോ?', 'Cancel this order?'))) void act('cancelled', true);
+            }}>{L('റദ്ദാക്കുക', 'Cancel')}</button>
           )}
         </div>
       </>)}
@@ -233,7 +236,7 @@ function Bill({ e, d }: { e: Enquiry; d?: Delivery }) {
   const { L } = useApp();
   const items = e.itemsTotal ?? 0;
   const fee = e.delivery ? e.deliveryFee ?? 0 : 0;
-  const n = inMonth(d?.log);
+  const n = inMonth(deliveryLog(d));
   return (
     <div className="small" style={{ margin: '6px 0', background: '#fafaf6', borderRadius: 10, padding: 8 }}>
       {e.lines!.map((x, i) => <div key={i} className="row between"><span>{x.title} × {x.qty}</span><span className="num">{rs(x.price * x.qty)}</span></div>)}

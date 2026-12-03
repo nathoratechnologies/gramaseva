@@ -8,7 +8,7 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where,
-  getDocs, getCountFromServer, writeBatch, onSnapshot, increment, documentId, arrayUnion, type QueryConstraint,
+  getDocs, getCountFromServer, writeBatch, onSnapshot, increment, deleteField, documentId, arrayUnion, type QueryConstraint,
 } from 'firebase/firestore';
 import type { Api } from './api';
 import { byNewest } from './api';
@@ -16,7 +16,7 @@ import type {
   Booking, News, Provider, Report, Review, RoleRequest, UserProfile, Village, Contact, Timing, BloodDonor, Complaint,
   Listing, Seller, Ad, Payment, PaySettings, Enquiry, DeliveryBoy, Delivery, OrderReview, RatingStat,
 } from '../types';
-import { DEFAULT_PAY, WEEK, directReviewId } from '../types';
+import { DEFAULT_PAY, WEEK, directReviewId, handOver } from '../types';
 import { loginEmail, mobileEmail, phoneFromMobileEmail } from '../lib/owner';
 
 export const firebaseConfig = {
@@ -184,13 +184,9 @@ export function createFirebaseApi(): Api {
       await deleteDoc(doc(db, 'users', uid));
       await auth.currentUser?.delete().catch(() => signOut(auth));
     },
-    async findUserByPhone(phone) {
-      const r = await many<UserProfile & { id: string }>('users', where('phone', '==', phone));
-      return r[0] ? { ...strip(r[0]), uid: r[0].id } : null;
-    },
-    async findUserByEmail(email) {
-      const r = await many<UserProfile & { id: string }>('users', where('email', '==', email.trim().toLowerCase()));
-      return r[0] ? { ...strip(r[0]), uid: r[0].id } : null;
+    async findUsers(by, value) {
+      const r = await many<UserProfile & { id: string }>('users', where(by, '==', value));
+      return r.map((u) => ({ ...strip(u), uid: u.id }));
     },
     async getMyRoleRequest(uid) {
       const r = await one<RoleRequest & { id: string }>('roleRequests', uid);
@@ -285,7 +281,10 @@ export function createFirebaseApi(): Api {
         // Owners may not change status, verification or ratings.
         const { status: _s, verified: _v, ratingSum: _rs, ratingCount: _rc, lastReviewId: _l, uid: _u, ...editable } = p;
         void _s; void _v; void _rs; void _rc; void _l; void _u;
-        await updateDoc(ref, editable);
+        // updateDoc keeps fields that aren't sent, so details the person cleared are deleted by name.
+        const optional = ['about', 'address', 'openHours', 'vehicleNo', 'shopName', 'jobTitle', 'experienceYears', 'ward'] as const;
+        const cleared = Object.fromEntries(optional.filter((k) => editable[k] === undefined).map((k) => [k, deleteField()]));
+        await updateDoc(ref, { ...editable, ...cleared });
       } else {
         const { uid: _u, ...rest } = p;
         void _u;
@@ -588,10 +587,10 @@ export function createFirebaseApi(): Api {
     },
     async assignDelivery(d) {
       const ref = doc(db, 'deliveries', d.id);
-      let had = false;
-      try { had = (await getDoc(ref)).exists(); } catch { had = false; } // a missing doc can't be read (rules) → create it
-      if (had) {
-        await updateDoc(ref, { deliveryUid: d.deliveryUid, deliveryName: d.deliveryName, deliveryPhone: d.deliveryPhone, status: 'assigned', updatedAt: Date.now(),
+      let old: Delivery | undefined;
+      try { old = (await getDoc(ref)).data() as Delivery | undefined; } catch { /* a missing doc can't be read (rules) → create it */ }
+      if (old) {
+        await updateDoc(ref, { ...handOver(old, d.deliveryUid), deliveryUid: d.deliveryUid, deliveryName: d.deliveryName, deliveryPhone: d.deliveryPhone, status: 'assigned', updatedAt: Date.now(),
           ...(d.pickupAddress ? { pickupAddress: d.pickupAddress } : {}), ...(d.pickupLat != null ? { pickupLat: d.pickupLat, pickupLng: d.pickupLng } : {}) });
       } else {
         await setDoc(ref, strip(d));
@@ -610,6 +609,9 @@ export function createFirebaseApi(): Api {
         (s) => cb(s.exists() ? ({ ...(s.data() as object), id: s.id } as Delivery) : null),
         (e) => { console.error(e); cb(null); });
     },
+    async listPastDeliveries(uid) {
+      return many<Delivery>('deliveries', where('pastUids', 'array-contains', uid));
+    },
     async listDeliveries(by, uid) {
       const r = by ? await many<Delivery>('deliveries', where(by, '==', uid)) : await many<Delivery>('deliveries');
       return r.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -625,7 +627,14 @@ export function createFirebaseApi(): Api {
       return (await many<Enquiry>('enquiries', where('fromUid', '==', uid))).sort((a, b) => b.updatedAt - a.updatedAt);
     },
     async updateEnquiry(id, status, reply) {
-      await updateDoc(doc(db, 'enquiries', id), { status, updatedAt: Date.now(), ...(reply ? { replies: arrayUnion(reply) } : {}) });
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'enquiries', id), { status, updatedAt: Date.now(), ...(reply ? { replies: arrayUnion(reply) } : {}) });
+      // A cancelled / declined order must not keep being delivered (and billed).
+      if (status === 'cancelled' || status === 'declined') {
+        const d = await getDoc(doc(db, 'deliveries', id));
+        if (d.exists() && ['assigned', 'accepted', 'picked'].includes(d.data().status)) batch.update(d.ref, { status: 'cancelled', updatedAt: Date.now() });
+      }
+      await batch.commit();
     },
     async recordCash(p, byName) {
       const r = await addDoc(collection(db, 'payments'), { ...p, status: 'pending' });

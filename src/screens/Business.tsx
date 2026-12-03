@@ -6,7 +6,7 @@ import { Loading, LoadError, Screen } from '../components/ui';
 import { isOwner } from '../lib/owner';
 import { panchayatName } from '../lib/panchayat';
 import { prettyDate, prettyPhone, telHref, timeAgo } from '../lib/util';
-import { DEFAULT_PAY, boyActive, sellerActive, type DeliveryBoy, type PaySettings, type Village } from '../types';
+import { DEFAULT_PAY, boyActive, pastCount, sellerActive, type DeliveryBoy, type PaySettings, type Village } from '../types';
 import { VEHICLE } from './Delivery';
 import { ITEM_LABEL, KIND_LABEL, PayRow, priceText } from './Market';
 
@@ -143,12 +143,13 @@ export function Business() {
         </>)}
 
         {tab === 'delivery' && (<>
-          <p className="muted small">{L(`${data.boys.length} ഡെലിവറി ബോയ്സ് · ${data.boys.filter((b) => boyActive(b)).length} active · ആകെ ${data.deliveries.reduce((t, d) => t + (d.deliveredCount || 0), 0)} ഡെലിവറി കഴിഞ്ഞു`,
-            `${data.boys.length} delivery people · ${data.boys.filter((b) => boyActive(b)).length} active · ${data.deliveries.reduce((t, d) => t + (d.deliveredCount || 0), 0)} deliveries done`)}</p>
+          <p className="muted small">{L(`${data.boys.length} ഡെലിവറി ബോയ്സ് · ${data.boys.filter((b) => boyActive(b)).length} active · ആകെ ${data.deliveries.reduce((t, d) => t + (d.deliveredCount || 0) + pastCount(d), 0)} ഡെലിവറി കഴിഞ്ഞു`,
+            `${data.boys.length} delivery people · ${data.boys.filter((b) => boyActive(b)).length} active · ${data.deliveries.reduce((t, d) => t + (d.deliveredCount || 0) + pastCount(d), 0)} deliveries done`)}</p>
           {data.boys.length === 0 && <p className="muted">{L('ഇതുവരെ ആരും ചേർന്നിട്ടില്ല. ആളുകൾ പ്രൊഫൈൽ → "ഡെലിവറി ബോയ്" വഴി അപേക്ഷിക്കും.', 'Nobody has joined yet. People apply from Profile → "Delivery person".')}</p>}
           {[...data.boys].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending') || b.createdAt - a.createdAt).map((b) => {
             const jobs = data.deliveries.filter((d) => d.deliveryUid === b.uid);
-            const done = jobs.reduce((t, d) => t + (d.deliveredCount || 0), 0);
+            const done = jobs.reduce((t, d) => t + (d.deliveredCount || 0), 0)
+              + data.deliveries.reduce((t, d) => t + pastCount(d, b.uid), 0);
             const openJobs = jobs.filter((d) => ['assigned', 'accepted', 'picked'].includes(d.status)).length;
             const last = jobs.map((d) => d.lastDeliveredAt ?? 0).reduce((m, x) => Math.max(m, x), 0);
             const until = Math.max(b.freeUntil, b.paidUntil);

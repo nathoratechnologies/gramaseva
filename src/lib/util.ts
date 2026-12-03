@@ -1,10 +1,18 @@
-import type { Category, Lang, NewsCat, Provider } from '../types';
+import type { Category, Lang, NewsCat, Provider, UserProfile } from '../types';
 
 export const isFree = (p: Pick<Provider, 'availableUntil'>, now = Date.now()) => p.availableUntil > now;
 export const rating = (p: Pick<Provider, 'ratingSum' | 'ratingCount'>) =>
   p.ratingCount ? Math.round((p.ratingSum / p.ratingCount) * 10) / 10 : 0;
 
 /** Distance in km between two points (haversine). */
+/** Name and phone put in a booking: hidden when the person chose not to share them with workers and drivers. */
+export const bookingContact = (p: UserProfile) => (p.consent?.showContact === false
+  ? { customerName: 'Gramaseva user', customerPhone: '' }
+  : { customerName: p.name, customerPhone: p.phone });
+
+/** Some panchayats were added without a location (0, 0). */
+export const hasPoint = (v: { lat: number; lng: number } | null | undefined) => !!v && (!!v.lat || !!v.lng);
+
 export function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6371;
   const dLat = ((b.lat - a.lat) * Math.PI) / 180;

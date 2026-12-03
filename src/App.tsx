@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HashRouter, MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from './lib/app';
+import { LoadError } from './components/ui';
 import { resetDemo } from './data/demo';
 import { ConsentStep, LanguageStep, LoginStep, PincodeStep, ProfileStep, Splash, VillageStep } from './screens/Onboarding';
 import { Emergency, Home } from './screens/Home';
@@ -57,14 +58,20 @@ function Onboarding() {
 }
 
 function Shell() {
-  const { api, authReady, authUser, profile, toastMsg, L } = useApp();
+  const { api, authReady, loadFailed, retryLoad, authUser, profile, toastMsg, L } = useApp();
   const [langChosen, setLangChosen] = useState(hasChosenLang());
   const loc = useLocation();
   const isAdmin = loc.pathname.startsWith('/admin');
+  useEffect(() => {
+    if (!loadFailed) return;
+    window.addEventListener('online', retryLoad);
+    return () => window.removeEventListener('online', retryLoad);
+  }, [loadFailed, retryLoad]);
 
   let body: JSX.Element;
   if (!authReady) body = <Splash />;
   else if (!authUser) body = langChosen ? <LoginStep /> : <LanguageStep onDone={() => setLangChosen(true)} />;
+  else if (loadFailed) body = <main className="content" style={{ paddingTop: 48 }}><LoadError retry={retryLoad} /></main>;
   else if (!profile) body = <Onboarding />;
   // PIN code is required: people who joined before it was asked add it once.
   else if (!profile.pincode && !isAdmin) body = <PincodeStep />;

@@ -7,7 +7,7 @@ import { getPosition } from '../lib/geo';
 import { isPlayApp } from '../lib/store';
 import { sortedWards, wardLabel } from '../lib/panchayat';
 import { km, mapsEmbed, mapsLink, prettyDate, prettyPhone, telHref, timeAgo } from '../lib/util';
-import { boyActive, inMonth, statAvg, type RatingStat, type Delivery, type DeliveryBoy, type DeliveryStatus, type DeliveryVehicle, type Enquiry } from '../types';
+import { boyActive, deliveryLog, inMonth, pastCount, statAvg, type RatingStat, type Delivery, type DeliveryBoy, type DeliveryStatus, type DeliveryVehicle, type Enquiry } from '../types';
 import { FREQ_LABEL } from './Orders';
 import { usePay } from './Market';
 import { StatStars } from '../components/near';
@@ -121,13 +121,13 @@ export function DeliveryHome() {
   const play = isPlayApp();
   const [data, reload, err] = useLoad(async () => {
     if (!profile) return null;
-    const [boy, jobs, stats] = await Promise.all([api.getDeliveryBoy(profile.uid), api.listDeliveries('deliveryUid', profile.uid),
+    const [boy, jobs, past, stats] = await Promise.all([api.getDeliveryBoy(profile.uid), api.listDeliveries('deliveryUid', profile.uid), api.listPastDeliveries(profile.uid),
       api.getRatingStats('delivery', [profile.uid]).catch(() => ({} as Record<string, RatingStat>))]);
     // Clear a stale "busy" mark (job delivered, cancelled or moved to someone else).
     if (boy?.busyWith && !jobs.some((j) => j.id === boy.busyWith && isBusyJob(j))) {
       try { await api.saveDeliveryBoy(boy.uid, { busyWith: '' }); boy.busyWith = ''; } catch { /* ignore */ }
     }
-    return { boy, jobs, stat: stats[profile.uid] };
+    return { boy, jobs, past: past.filter((p) => !jobs.some((j) => j.id === p.id)), stat: stats[profile.uid] };
   }, [profile?.uid ?? '']);
   const [showReviews, setShowReviews] = useState(false);
   const liveIds = (data?.boy?.status === 'active' ? data.jobs : []).filter((j) => j.status === 'accepted' || j.status === 'picked').map((j) => j.id);
@@ -147,8 +147,10 @@ export function DeliveryHome() {
   const active = boyActive(b);
   const until = Math.max(b.freeUntil, b.paidUntil);
   const jobs = data.jobs.filter((j) => filter === 'all' || !['delivered', 'rejected', 'cancelled'].includes(j.status));
-  const total = data.jobs.reduce((t, j) => t + (j.deliveredCount || 0), 0);
-  const monthEarn = data.jobs.reduce((t, j) => t + inMonth(j.log) * (j.deliveryFee ?? 0), 0);
+  // Includes regular jobs that were later given to someone else.
+  const total = data.jobs.reduce((t, j) => t + (j.deliveredCount || 0), 0)
+    + [...data.jobs, ...data.past].reduce((t, j) => t + pastCount(j, profile.uid), 0);
+  const monthEarn = [...data.jobs, ...data.past].reduce((t, j) => t + inMonth(deliveryLog(j, profile.uid)) * (j.deliveryFee ?? 0), 0);
 
   return (
     <Screen title={L('എന്റെ ഡെലിവറികൾ', 'My deliveries')}>
@@ -255,7 +257,7 @@ function JobCard({ j, boy, canAct, onChange }: { j: Delivery; boy: DeliveryBoy; 
           {recurring ? (<>
             💵 {L(`ഓരോ തവണ: സാധനം ${rs(j.itemsTotal)} + ഡെലിവറി ${rs(j.deliveryFee ?? 0)}. വാങ്ങുന്നയാൾ മാസാവസാനം കടക്കാരന് bill അടയ്ക്കും; നിങ്ങളുടെ ഡെലിവറി ചാർജ് കടക്കാരൻ തരും.`,
               `Each time: goods ${rs(j.itemsTotal)} + delivery ${rs(j.deliveryFee ?? 0)}. The customer pays the shop monthly; the shop pays you your delivery charge.`)}
-            <div><b>{L(`ഈ മാസം ${inMonth(j.log)} തവണ → നിങ്ങൾക്ക് ${rs(inMonth(j.log) * (j.deliveryFee ?? 0))}`, `This month ${inMonth(j.log)} deliveries → yours ${rs(inMonth(j.log) * (j.deliveryFee ?? 0))}`)}</b></div>
+            <div><b>{L(`ഈ മാസം ${inMonth(deliveryLog(j, j.deliveryUid))} തവണ → നിങ്ങൾക്ക് ${rs(inMonth(deliveryLog(j, j.deliveryUid)) * (j.deliveryFee ?? 0))}`, `This month ${inMonth(deliveryLog(j, j.deliveryUid))} deliveries → yours ${rs(inMonth(deliveryLog(j, j.deliveryUid)) * (j.deliveryFee ?? 0))}`)}</b></div>
           </>) : (<>
             <div>1️⃣ {L(`വാങ്ങുന്നയാളിൽ നിന്ന് വാങ്ങേണ്ടത്: `, 'Collect from the customer: ')}<b>{rs(j.itemsTotal + (j.deliveryFee ?? 0))}</b></div>
             <div>2️⃣ {L('കടക്കാരന് കൊടുക്കേണ്ടത്: ', 'Give the shop: ')}<b>{rs(j.itemsTotal)}</b></div>

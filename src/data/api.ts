@@ -38,8 +38,8 @@ export interface Api {
   getProfile(uid: string): Promise<UserProfile | null>;
   saveProfile(p: UserProfile): Promise<void>;
   deleteMyData(uid: string): Promise<void>;
-  findUserByPhone(phone: string): Promise<UserProfile | null>;
-  findUserByEmail(email: string): Promise<UserProfile | null>;
+  /** Every account with this phone / email. Neither is proof of who it is: anyone can sign up with someone else's number. */
+  findUsers(by: 'phone' | 'email', value: string): Promise<UserProfile[]>;
   /** All coordinators (super admin), or those of one village (its president / members). */
   listCoordinators(villageId?: string): Promise<UserProfile[]>;
   setRole(uid: string, role: Role, coordinatorOf: string | null, position?: StaffPosition | null): Promise<void>;
@@ -177,6 +177,8 @@ export interface Api {
   trackLocation(id: string, at: { lat: number; lng: number }): Promise<void>;
   /** Live updates of one delivery (shop, customer, delivery person). Returns stop(). */
   watchDelivery(id: string, cb: (d: Delivery | null) => void): () => void;
+  /** Regular deliveries this person did before the job was given to someone else. */
+  listPastDeliveries(uid: string): Promise<Delivery[]>;
   listDeliveries(by: 'shopUid' | 'deliveryUid' | 'customerUid' | null, uid?: string): Promise<Delivery[]>; // null = all (owner)
 
   bulkImport(village: Village | null, providers: Provider[], contacts: Contact[], onProgress?: (done: number, total: number) => void): Promise<void>;

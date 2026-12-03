@@ -6,16 +6,17 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BadgeCheck, Flag, MapPin } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
 import { Avatar, CallButton, CallWhatsApp, CatIcon, Empty, LoadError, Loading, Screen, StarRow } from '../components/ui';
-import { ALL_JOBS, canonJob, jobLabel, mapsLink, CAT_LABEL, CAT_WORKER, SLOTS, jobName, isFree, km, prettyDate, rateText, rating, todayISO } from '../lib/util';
+import { ALL_JOBS, canonJob, jobLabel, mapsLink, CAT_LABEL, CAT_WORKER, SLOTS, jobName, bookingContact, hasPoint, isFree, km, prettyDate, rateText, rating, todayISO } from '../lib/util';
 import { panchayatName, wardLabel } from '../lib/panchayat';
 import { useAdminHere } from './Local';
 import { WORK_CATS, isShop, isVehicle, type Category, type Provider, type Village } from '../types';
 
 /** Providers of the panchayat being viewed, plus those from nearby panchayats who travel that far. Vehicles go anywhere. */
 export function withReach(list: Provider[], village: Village | null, ids: string[] = village ? [village.id] : []) {
+  const at = hasPoint(village) ? village : null;
   return list
-    .map((p) => ({ p, dist: village ? km(village, p) : 0, home: ids.includes(p.villageId) }))
-    .filter(({ p, dist, home }) => !village || home || isVehicle(p.category) || dist <= p.radiusKm)
+    .map((p) => ({ p, dist: at ? km(at, p) : 0, home: ids.includes(p.villageId) }))
+    .filter(({ p, dist, home }) => !at || home || isVehicle(p.category) || dist <= p.radiusKm)
     .sort((a, b) => Number(isFree(b.p)) - Number(isFree(a.p)) || a.dist - b.dist);
 }
 
@@ -158,7 +159,7 @@ export function ProviderProfile() {
   if (p === undefined) return <Screen title=""><Loading /></Screen>;
   if (p === null) return <Screen title=""><Empty text={L('ഈ ആളെ കണ്ടെത്താനായില്ല.', 'This person was not found.')} /></Screen>;
   const free = isFree(p);
-  const dist = village ? km(village, p) : 0;
+  const dist = village && hasPoint(village) ? km(village, p) : 0;
 
   return (
     <Screen title="" right={<Link to={`/report/${p.uid}`} className="iconbtn" aria-label={L('പരാതി', 'Report')}><Flag size={20} /></Link>}>
@@ -226,7 +227,7 @@ export function BookingRequest() {
     setBusy(true);
     try {
       const id = await api.createBooking({
-        type: 'service', customerId: profile.uid, customerName: profile.name, customerPhone: profile.phone,
+        type: 'service', customerId: profile.uid, ...bookingContact(profile),
         providerId: p.uid, providerName: p.name, providerPhone: p.phone, villageId: p.villageId,
         category: p.category, date: day, slot, details: details.trim() + (place.trim() ? `\n📍 ${place.trim()}` : ''),
         status: 'requested', rated: false, createdAt: Date.now(),

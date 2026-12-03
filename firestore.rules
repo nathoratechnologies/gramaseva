@@ -36,6 +36,11 @@ service cloud.firestore {
       let pinPhone = e.matches('^91[6-9][0-9]{9}@mobile[.]gramaseva[.]app$') ? '+' + e.split('@')[0] : '';
       return request.auth.token.get('phone_number', request.auth.token.get('wa_phone', pinPhone));
     }
+    // New accounts with only a mobile + PIN login are refused: nobody checked whose number it is.
+    function noPinOnly() {
+      return !request.auth.token.get('email', '').lower().matches('^91[6-9][0-9]{9}@mobile[.]gramaseva[.]app$')
+        || 'phone_number' in request.auth.token || 'wa_phone' in request.auth.token;
+    }
     function phoneOk(p) {
       return p is string && p.matches('^[+]91[6-9][0-9]{9}$') && (tokenPhone() == '' || p == tokenPhone());
     }
@@ -66,6 +71,7 @@ service cloud.firestore {
       // A new user can only create their own profile, as a normal user, with their own verified phone number.
       // The super admin may also make the profile for a president / VP / ward member login it created.
       allow create: if isSuper() || (signedIn() && request.auth.uid == uid
+        && noPinOnly()
         && request.resource.data.role == 'user'
         && request.resource.data.get('coordinatorOf', null) == null
         && phoneOk(request.resource.data.phone)
@@ -187,7 +193,8 @@ service cloud.firestore {
         && (directReview(request.resource.data) || (enq(request.resource.data.enquiryId).fromUid == request.auth.uid
         && ((request.resource.data.kind == 'shop'
               && enq(request.resource.data.enquiryId).toUid == request.resource.data.targetUid
-              && (enq(request.resource.data.enquiryId).status == 'done' || wasDelivered(request.resource.data.enquiryId)))
+              && (enq(request.resource.data.enquiryId).status == 'done' || wasDelivered(request.resource.data.enquiryId)
+                || (exists(delPath(request.resource.data.enquiryId)) && get(delPath(request.resource.data.enquiryId)).data.get('past', []).size() > 0)))
           || (request.resource.data.kind == 'delivery'
               && wasDelivered(request.resource.data.enquiryId)
               && get(delPath(request.resource.data.enquiryId)).data.deliveryUid == request.resource.data.targetUid
@@ -357,7 +364,16 @@ service cloud.firestore {
     }
     // ---------- Delivery jobs (id = enquiry id): shop, delivery boy, customer and owner can see ----------
     match /deliveries/{id} {
-      allow read: if signedIn() && (resource == null || resource.data.shopUid == request.auth.uid || resource.data.deliveryUid == request.auth.uid
+      // Moving a job to another delivery person must keep the old person's deliveries under their own name (past).
+      function handOverOk() {
+        let oldLog = resource.data.get('log', []);
+        return request.resource.data.deliveryUid == resource.data.deliveryUid || oldLog.size() == 0
+          ? !changed().hasAny(['past', 'pastUids', 'log', 'deliveredCount'])
+          : (request.resource.data.log == [] && request.resource.data.deliveredCount == 0
+            && request.resource.data.past == resource.data.get('past', []).concat([{ 'uid': resource.data.deliveryUid, 'log': oldLog }])
+            && request.resource.data.pastUids == resource.data.get('pastUids', []).concat([resource.data.deliveryUid]));
+      }
+      allow read: if signedIn() && (resource == null || request.auth.uid in resource.data.get('pastUids', []) || resource.data.shopUid == request.auth.uid || resource.data.deliveryUid == request.auth.uid
         || resource.data.customerUid == request.auth.uid || isOwner());
       allow create: if hasProfile() && request.resource.data.shopUid == request.auth.uid
         && request.resource.data.enquiryId == id
@@ -368,10 +384,14 @@ service cloud.firestore {
         isOwner()
         // The shop re-assigns or cancels.
         || (resource.data.shopUid == request.auth.uid
-          && changed().hasOnly(['deliveryUid', 'deliveryName', 'deliveryPhone', 'status', 'updatedAt', 'pickupAddress', 'pickupLat', 'pickupLng'])
+          && changed().hasOnly(['deliveryUid', 'deliveryName', 'deliveryPhone', 'status', 'updatedAt', 'pickupAddress', 'pickupLat', 'pickupLng', 'past', 'pastUids', 'log', 'deliveredCount'])
+          && handOverOk()
           && (request.resource.data.status == 'cancelled'
             || (request.resource.data.status == 'assigned' && boyIsActive(request.resource.data.deliveryUid)
               && (request.resource.data.deliveryUid == resource.data.deliveryUid || boyIsFree(request.resource.data.deliveryUid, id)))))
+        // The customer cancels the order before the goods are picked up.
+        || (resource.data.customerUid == request.auth.uid && changed().hasOnly(['status', 'updatedAt'])
+          && resource.data.status in ['assigned', 'accepted'] && request.resource.data.status == 'cancelled')
         // The delivery boy accepts, picks up, delivers (daily orders: one count per delivery) or refuses.
         || (resource.data.deliveryUid == request.auth.uid && boyIsActive(request.auth.uid)
           && changed().hasOnly(['status', 'updatedAt', 'deliveredCount', 'lastDeliveredAt', 'log', 'liveLat', 'liveLng', 'liveAt'])

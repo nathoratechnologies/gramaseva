@@ -1,8 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Api, AuthUser } from '../data/api';
 import type { Lang, Provider, UserProfile, Village } from '../types';
 import { withBuiltin } from '../data/builtin';
-import { km } from './util';
+import { hasPoint, km } from './util';
 import { OWNER_EMAILS } from './owner';
 import { groupPanchayats, panchayatKey, type Panchayat } from './panchayat';
 
@@ -12,6 +12,9 @@ interface AppState {
   setLang: (l: Lang) => void;
   authUser: AuthUser | null;
   authReady: boolean;
+  /** Signed in, but the profile couldn't be read (no internet). Not the same as having no profile. */
+  loadFailed: boolean;
+  retryLoad: () => void;
   profile: UserProfile | null;
   provider: Provider | null;
   villages: Village[];
@@ -51,6 +54,8 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
   const [lang, setLangState] = useState<Lang>(readLang() ?? 'ml');
   const [authUser, setAuthUser] = useState<AppState['authUser']>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadNo = useRef(0);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [provider, setProvider] = useState<Provider | null>(null);
   const [villages, setVillages] = useState<Village[]>([]);
@@ -80,10 +85,19 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
     if (p?.lang) setLang(p.lang);
   }, [api, setLang]);
 
-  useEffect(() => api.onAuth(async (u) => {
+  // authReady stays off until the profile is known, so nobody with an account is shown the new-user steps.
+  const start = useCallback(async (u: AppState['authUser']) => {
+    const n = ++loadNo.current;
+    setAuthReady(false);
     setAuthUser(u);
-    try { await loadFor(u); } finally { setAuthReady(true); }
-  }), [api, loadFor]);
+    let failed = false;
+    try { await loadFor(u); } catch (e) { console.error(e); failed = true; }
+    if (n !== loadNo.current) return;
+    setLoadFailed(failed);
+    setAuthReady(true);
+  }, [loadFor]);
+  useEffect(() => api.onAuth(start), [api, start]);
+  const retryLoad = useCallback(() => { void start(authUser); }, [start, authUser]);
 
   const refresh = useCallback(() => loadFor(authUser), [loadFor, authUser]);
 
@@ -98,8 +112,9 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
   const view = panchayats.find((p) => p.key === viewKey) ?? panchayats.find((p) => p.key === homeKey) ?? null;
   const reachIds = useMemo(() => {
     if (!view) return [];
+    if (!hasPoint(view.main)) return view.ids;
     const near = villages
-      .filter((v) => !view.ids.includes(v.id) && v.status === 'live' && km(view.main, v) <= 20)
+      .filter((v) => !view.ids.includes(v.id) && v.status === 'live' && hasPoint(v) && km(view.main, v) <= 20)
       .sort((a, b) => km(view.main, a) - km(view.main, b))
       .slice(0, 50)
       .map((v) => v.id);
@@ -107,14 +122,14 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
   }, [view, villages]);
 
   const value = useMemo<AppState>(() => ({
-    api, lang, setLang, authUser, authReady, profile, provider, villages,
+    api, lang, setLang, authUser, authReady, loadFailed, retryLoad, profile, provider, villages,
     panchayats, view, village: view?.main ?? null, viewIds: view?.ids ?? [], reachIds, homeVillage,
     isHomeView: !!view && view.key === homeKey, setView,
     refresh,
     L: (ml, en) => (lang === 'ml' ? ml : en),
     pair: (p) => (lang === 'ml' ? p[0] : p[1]),
     toast, toastMsg,
-  }), [api, lang, setLang, authUser, authReady, profile, provider, villages, panchayats, view, reachIds, homeVillage, homeKey, setView, refresh, toast, toastMsg]);
+  }), [api, lang, setLang, authUser, authReady, loadFailed, retryLoad, profile, provider, villages, panchayats, view, reachIds, homeVillage, homeKey, setView, refresh, toast, toastMsg]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

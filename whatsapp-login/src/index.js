@@ -94,22 +94,36 @@ async function webhook(req, env) {
 
 const privateKey = (env) => String(env.FIREBASE_PRIVATE_KEY).replace(/\\n/g, '\n');
 
-/** Same Firebase user as before when this number already logged in with SMS OTP; otherwise a fixed id made from the number. */
+/** Firebase login records (Google Identity Toolkit, as the service account). */
+async function accounts(action, body, env) {
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/accounts:${action}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await accessToken(env)}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`${action} ${r.status} ${await r.text()}`);
+  return r.json();
+}
+
+/**
+ * The account of this number: one already verified (SMS or WhatsApp), else its mobile + PIN account, else a new id.
+ * Throws when Google can't be asked: guessing would open a new, empty account. The app keeps checking until it works.
+ */
 async function uidFor(phone, env) {
-  try {
-    const token = await accessToken(env);
-    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/accounts:lookup`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phoneNumber: [phone] }),
-    });
-    if (r.ok) {
-      const j = await r.json();
-      if (j.users?.[0]?.localId) return j.users[0].localId;
-    } else console.error('lookup', r.status, await r.text());
-  } catch (e) { console.error('lookup failed', e); }
   // Not the raw number: user ids show up in public places (reviews), phone numbers must not.
-  return 'wa' + hex(await hmac(env.UID_SALT, phone)).slice(0, 26);
+  const waUid = 'wa' + hex(await hmac(env.UID_SALT, phone)).slice(0, 26);
+  const pinEmail = `${phone.slice(1)}@mobile.gramaseva.app`; // keep in step with src/lib/owner.ts
+  const users = (await accounts('lookup', { phoneNumber: [phone], localId: [waUid], email: [pinEmail] }, env)).users ?? [];
+  const verified = users.find((u) => u.phoneNumber === phone) ?? users.find((u) => u.localId === waUid);
+  if (verified) return verified.localId;
+  const pin = users.find((u) => u.email === pinEmail);
+  if (!pin) return waUid;
+  // Anyone could have made a PIN account with this number. Its real owner takes it over: the old PIN and old logins stop working.
+  await accounts('update', {
+    localId: pin.localId, phoneNumber: phone,
+    password: hex(crypto.getRandomValues(new Uint8Array(24))), validSince: String(Math.floor(Date.now() / 1000)),
+  }, env);
+  return pin.localId;
 }
 
 let cachedAccess = null;

@@ -5,7 +5,7 @@ import { ImportAdmin } from './Import';
 import { FileSpreadsheet, MessageSquareWarning, ArrowLeft, BadgeCheck, Home, KeyRound, LayoutDashboard, MapPin, Newspaper, ShieldCheck, TriangleAlert, UserCog, Users } from 'lucide-react';
 import { isOwner } from '../lib/owner';
 import { sortedWards, wardLabel } from '../lib/panchayat';
-import { jobName } from '../lib/util';
+import { jobName, telHref } from '../lib/util';
 import { useApp, useLoad } from '../lib/app';
 import { getPosition, reverseGeocode } from '../lib/geo';
 import { Avatar } from '../components/ui';
@@ -272,6 +272,11 @@ function NewsAdmin({ villageId }: { villageId: string }) {
   );
 }
 
+/** A phone number or email in a profile is no proof of identity, so the admin calls the person before giving access. */
+const callFirst = (r: { name: string; phone: string }, L: (ml: string, en: string) => string) => confirm(L(
+  `${prettyPhone(r.phone)} എന്ന നമ്പറിൽ വിളിച്ച്, "${r.name}" എന്ന ഈ account അവരുടേത് തന്നെയാണെന്ന് ഉറപ്പാക്കിയോ? മറ്റൊരാളുടെ നമ്പർ വെച്ചും account ഉണ്ടാക്കാൻ പറ്റും.`,
+  `Did you call ${prettyPhone(r.phone)} and check that the account "${r.name}" is really theirs? Someone else can sign up with their number.`));
+
 function ReportsAdmin({ villageId }: { villageId: string }) {
   const { api, L, lang, toast } = useApp();
   const [list, reload] = useLoad(() => api.listReports(villageId), [villageId]);
@@ -376,12 +381,19 @@ function TeamAdmin() {
   const isEmail = who.includes('@');
   const digits = who.replace(/\D/g, '').slice(-10);
 
-  async function assign() {
-    const u = isEmail ? await api.findUserByEmail(who.trim().toLowerCase()) : await api.findUserByPhone('+91' + digits);
-    if (!u) return toast(L('ഇവർ ഇതുവരെ ഗ്രാമസേവയിൽ ഇല്ല. ആദ്യം അവർ app-ൽ login ചെയ്ത് profile ഉണ്ടാക്കണം.', 'Not found. They must log in to the app and create a profile first.'));
+  const [found, setFound] = useState<UserProfile[]>([]);
+
+  async function find() {
+    const r = isEmail ? await api.findUsers('email', who.trim().toLowerCase()) : await api.findUsers('phone', '+91' + digits);
+    setFound(r);
+    if (!r.length) toast(L('ഇവർ ഇതുവരെ ഗ്രാമസേവയിൽ ഇല്ല. ആദ്യം അവർ app-ൽ login ചെയ്ത് profile ഉണ്ടാക്കണം.', 'Not found. They must log in to the app and create a profile first.'));
+  }
+
+  async function assign(u: UserProfile) {
     if (u.uid === profile?.uid) return toast(L('സ്വന്തം അധികാരം ഇവിടെ മാറ്റാൻ പറ്റില്ല.', "You can't change your own access here."));
+    if (!callFirst(u, L)) return;
     await api.setRole(u.uid, role, role === 'coordinator' ? vid : null, role === 'coordinator' ? pos : null);
-    setWho('');
+    setWho(''); setFound([]);
     toast(role === 'superadmin'
       ? L(`${u.name} ഇനി Super admin ആണ്`, `${u.name} is now a super admin`)
       : L(`${u.name} ഇനി ${vname(vid)} admin ആണ്`, `${u.name} is now admin of ${vname(vid)}`));
@@ -389,6 +401,7 @@ function TeamAdmin() {
   }
 
   async function decide(r: RoleRequest, ok: boolean) {
+    if (ok && !callFirst(r, L)) return;
     await api.decideRoleRequest(r, ok);
     toast(ok ? L(`${r.name} ഇനി ${vname(r.villageId)} admin ആണ്`, `${r.name} is now admin of ${vname(r.villageId)}`) : L('നിരസിച്ചു', 'Declined'));
     reloadReqs(); reload();
@@ -421,7 +434,7 @@ function TeamAdmin() {
         <Panel title={L('നേരിട്ട് admin ആക്കുക', 'Make someone an admin')}>
           <div className="stack-lg">
             <p className="muted small">{L('അവർ ആദ്യം സ്വന്തം ഫോണിൽ ഗ്രാമസേവയിൽ login ചെയ്ത് profile ഉണ്ടാക്കിയിരിക്കണം.', 'They must first log in to Gramaseva and create a profile.')}</p>
-            <input className="input" aria-label="phone or email" value={who} onChange={(e) => setWho(e.target.value)} placeholder={L('ഫോൺ നമ്പർ അല്ലെങ്കിൽ email', 'Phone number or email')} />
+            <input className="input" aria-label="phone or email" value={who} onChange={(e) => { setWho(e.target.value); setFound([]); }} placeholder={L('ഫോൺ നമ്പർ അല്ലെങ്കിൽ email', 'Phone number or email')} />
             <select className="input" aria-label="role" value={role} onChange={(e) => setRole(e.target.value as 'coordinator' | 'superadmin')}>
               <option value="coordinator">{L('Village admin (വാർഡ് മെമ്പർ / coordinator)', 'Village admin (ward member / coordinator)')}</option>
               <option value="superadmin">Super admin</option>
@@ -433,7 +446,16 @@ function TeamAdmin() {
               </select>
             </>)}
             {role === 'superadmin' && <div className="notice warn">{L('Super admin-ന് എല്ലാം മാറ്റാം. വളരെ വിശ്വാസമുള്ളവർക്ക് മാത്രം കൊടുക്കുക.', 'A super admin can change everything. Give this only to people you fully trust.')}</div>}
-            <button className="btn" disabled={!(isEmail ? who.includes('.') : digits.length === 10) || (role === 'coordinator' && !vid)} onClick={assign}>{L('അധികാരം കൊടുക്കുക', 'Give access')}</button>
+            <button className="btn" disabled={!(isEmail ? who.includes('.') : digits.length === 10) || (role === 'coordinator' && !vid)} onClick={find}>{L('ആളെ കണ്ടെത്തുക', 'Find the person')}</button>
+            {found.length > 1 && <div className="notice warn">{L('ഈ നമ്പറിൽ / email-ൽ ഒന്നിൽ കൂടുതൽ account ഉണ്ട്. ശരിയായ ആളെ വിളിച്ച് ഉറപ്പാക്കുക.', 'More than one account has this number / email. Call the person to check which is theirs.')}</div>}
+            {found.map((u) => (
+              <div key={u.uid} className="item">
+                <Avatar name={u.name} />
+                <span className="stack grow"><b>{u.name}</b><span className="small">{vname(u.villageId)} · {timeAgo(u.createdAt, lang)}</span>
+                  <a className="link small num" href={telHref(u.phone)}>{prettyPhone(u.phone)}</a></span>
+                <button className="btn sm" onClick={() => assign(u)}>{L('അധികാരം കൊടുക്കുക', 'Give access')}</button>
+              </div>
+            ))}
           </div>
         </Panel>
         <Panel title={L('ഇപ്പോഴത്തെ village admin-മാർ', 'Current village admins')}>
@@ -534,6 +556,7 @@ function HeadTeam({ villageId }: { villageId: string }) {
   const [team, reloadTeam] = useLoad(() => api.listCoordinators(villageId), [villageId]);
   const village = villages.find((v) => v.id === villageId);
   async function decide(r: RoleRequest, ok: boolean) {
+    if (ok && !callFirst(r, L)) return;
     try {
       await api.decideRoleRequest(r, ok);
       toast(ok ? L(`${r.name} ഇനി വാർഡ് മെമ്പർ ആണ്`, `${r.name} is now a ward member`) : L('നിരസിച്ചു', 'Declined'));

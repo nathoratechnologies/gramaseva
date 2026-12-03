@@ -7,7 +7,8 @@ import type { WaLogin } from '../data/api';
 import { useApp } from '../lib/app';
 import { Hills, Logo, Screen } from '../components/ui';
 import { DEMO_OTP } from '../data/demo';
-import type { Place } from '../lib/geo';
+import { getPosition, type Place } from '../lib/geo';
+import { hasPoint } from '../lib/util';
 import { panchayatKey, panchayatName, type Panchayat } from '../lib/panchayat';
 import { PanchayatChooser } from './Panchayats';
 import type { Consent, UserProfile, Village, Ward } from '../types';
@@ -119,6 +120,12 @@ export function LanguageStep({ onDone }: { onDone: () => void }) {
  * (it only showed an error). Turn it back on with VITE_PHONE_OTP=1 in .env. The demo always shows it.
  */
 const PHONE_OTP_ON = import.meta.env.VITE_PHONE_OTP === '1' || !import.meta.env.VITE_FIREBASE_API_KEY || import.meta.env.VITE_DEMO === '1';
+
+/**
+ * Mobile number + PIN login is off: it never checks whose number it is. WhatsApp login (whatsapp-login/) will replace it.
+ * Turn it back on with VITE_PIN_LOGIN=1 in .env, and remove noPinOnly() from the users rule in firestore.rules.
+ */
+const PIN_LOGIN_ON = import.meta.env.VITE_PIN_LOGIN === '1';
 
 /** Free login: mobile number + own 6-digit PIN (no SMS). New users register; returning users log in. */
 function MobilePinForm({ start }: { start: 'login' | 'register' }) {
@@ -374,7 +381,7 @@ export function LoginStep() {
     );
   }
 
-  if (!sent && !api.waLoginEnabled && (step === 'pin' || step === 'new')) {
+  if (!sent && PIN_LOGIN_ON && !api.waLoginEnabled && (step === 'pin' || step === 'new')) {
     return (
       <main className="loginpage">
         <header className="loginbar">
@@ -399,7 +406,7 @@ export function LoginStep() {
           </div>
         </header>
         <div className="logincard anim-slide">
-          <b className="center" style={{ fontSize: 19 }}>{L('സ്വാഗതം 👋 എങ്ങനെ login ചെയ്യണം?', 'Welcome 👋 How do you want to log in?')}</b>
+          <b className="center" style={{ fontSize: 19 }}>{api.waLoginEnabled || PIN_LOGIN_ON ? L('സ്വാഗതം 👋 എങ്ങനെ login ചെയ്യണം?', 'Welcome 👋 How do you want to log in?') : L('സ്വാഗതം 👋', 'Welcome 👋')}</b>
           <button className="loginopt" disabled={busy} onClick={google}>
             <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
             <span><b>{busy ? L('തുറക്കുന്നു…', 'Opening…') : L('Google വഴി തുടരുക', 'Continue with Google')}</b><small>{L('ഏറ്റവും എളുപ്പം, password വേണ്ട', 'Easiest, no password needed')}</small></span>
@@ -409,6 +416,8 @@ export function LoginStep() {
               <MessageCircle size={30} aria-hidden />
               <span><b>{L('WhatsApp വഴി login', 'Log in with WhatsApp')}</b><small>{L('Free, SMS / OTP വേണ്ട', 'Free, no SMS / OTP')}</small></span>
             </button>
+          ) : !PIN_LOGIN_ON ? (
+            <span className="muted small center">{L('മൊബൈൽ നമ്പർ login തൽക്കാലം ഇല്ല. Google വഴി login ചെയ്യുക.', 'Mobile number login is off for now. Please use Google.')}</span>
           ) : (<>
             <button className="loginopt green" onClick={() => nav({ search: '?login=pin' })}>
               <Smartphone size={30} aria-hidden />
@@ -524,10 +533,16 @@ export function VillageStep({ current, onDone, back }: { current?: string; onDon
   const cur = villages.find((v) => v.id === current);
   const [sel, setSel] = useState<Panchayat | null>(cur ? panchayats.find((p) => p.ids.includes(cur.id)) ?? null : null);
   const [place, setPlace] = useState<Place | null>(null); // new panchayat form, filled from location
+  const [typedPlace, setTypedPlace] = useState(false); // opened without a location: ask for one, "nearby" needs it
   const [saving, setSaving] = useState(false);
 
+  async function locate() {
+    try { const p = await getPosition(); setPlace((x) => x && { ...x, ...p }); }
+    catch { toast(L('Location കിട്ടിയില്ല. Phone-ലെ location ഓൺ ആക്കുക, അല്ലെങ്കിൽ പിൻകോഡ് നൽകുക.', "Couldn't get your location. Turn it on, or enter the PIN code.")); }
+  }
+
   async function addVillage() {
-    if (!place || !authUser) return;
+    if (!place || !authUser || !hasPoint(place)) return;
     // Already on Gramaseva under the same district + panchayat name? Use that instead of making a duplicate.
     const same = panchayats.find((p) => p.key === panchayatKey({ district: place.district.trim(), panchayat: place.panchayat.trim() }));
     if (same) { onDone(same.main); return; }
@@ -561,17 +576,23 @@ export function VillageStep({ current, onDone, back }: { current?: string; onDon
           <div className="field"><label htmlFor="pp">{L('ഗ്രാമ പഞ്ചായത്ത് / മുനിസിപ്പാലിറ്റി', 'Grama panchayat / municipality')}</label><input id="pp" className="input" value={place.panchayat} onChange={(e) => setP('panchayat', e.target.value)} placeholder={L('ഉദാ: തകഴി ഗ്രാമപഞ്ചായത്ത്', 'e.g. Thakazhy Grama Panchayat')} /></div>
           <div className="field"><label htmlFor="pd">{L('ജില്ല', 'District')}</label><input id="pd" className="input" value={place.district} onChange={(e) => setP('district', e.target.value)} /></div>
           <div className="field"><label htmlFor="pv">{L('സ്ഥലം (വേണമെങ്കിൽ)', 'Place (optional)')}</label><input id="pv" className="input" value={place.village} onChange={(e) => setP('village', e.target.value)} /></div>
-          <button className="btn block" disabled={saving || !place.panchayat.trim() || !place.district.trim()} onClick={addVillage}>
+          {typedPlace && (<>
+            <PincodeField onChange={(v) => setPlace((x) => x && { ...x, lat: v?.pinLat ?? 0, lng: v?.pinLng ?? 0 })} />
+            {hasPoint(place)
+              ? <span className="small" style={{ color: 'var(--green-dark)' }}>✓ {L('സ്ഥലം കിട്ടി', 'Location found')}</span>
+              : <button type="button" className="btn sm outline" onClick={locate}>📍 {L('അല്ലെങ്കിൽ എന്റെ ഇപ്പോഴത്തെ സ്ഥലം ഉപയോഗിക്കുക', 'Or use my current location')}</button>}
+          </>)}
+          <button className="btn block" disabled={saving || !hasPoint(place) || !place.panchayat.trim() || !place.district.trim()} onClick={addVillage}>
             {saving ? L('ചേർക്കുന്നു…', 'Adding…') : L('ഈ പഞ്ചായത്ത് ചേർത്ത് തുടരുക', 'Add this panchayat and continue')}
           </button>
           <button className="link" style={{ alignSelf: 'center' }} onClick={() => setPlace(null)}>{L('ലിസ്റ്റിലേക്ക് തിരികെ', 'Back to the list')}</button>
         </div>
       ) : (
-        <PanchayatChooser selected={sel?.key} onPick={setSel} onNotFound={setPlace} />
+        <PanchayatChooser selected={sel?.key} onPick={setSel} onNotFound={(p) => { setTypedPlace(!hasPoint(p)); setPlace(p); }} />
       )}
 
       {!place && (
-        <button className="link" style={{ alignSelf: 'center' }} onClick={() => setPlace({ lat: 0, lng: 0, district: '', districtEn: '', panchayat: '', panchayatEn: '', village: '', villageEn: '' })}>
+        <button className="link" style={{ alignSelf: 'center' }} onClick={() => { setTypedPlace(true); setPlace({ lat: 0, lng: 0, district: '', districtEn: '', panchayat: '', panchayatEn: '', village: '', villageEn: '' }); }}>
           {L('എന്റെ പഞ്ചായത്ത് ലിസ്റ്റിൽ ഇല്ല', 'My panchayat is not listed')}
         </button>
       )}

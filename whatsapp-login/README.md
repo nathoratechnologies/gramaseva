@@ -73,5 +73,6 @@ VITE_WA_LOGIN_URL=https://gramaseva-wa-login.<name>.workers.dev
 ## ശ്രദ്ധിക്കുക
 
 - മുമ്പ് SMS OTP വഴി login ചെയ്ത നമ്പർ ആണെങ്കിൽ, അതേ account തന്നെ തുറക്കും (Worker Firebase-ൽ നമ്പർ നോക്കുന്നു).
+- മൊബൈൽ നമ്പർ + PIN account ഉള്ള നമ്പർ ആണെങ്കിൽ ആ account തന്നെ തുറക്കും; പഴയ PIN പിന്നെ പ്രവർത്തിക്കില്ല (നമ്പറിന്റെ യഥാർത്ഥ ഉടമയ്ക്ക് മാത്രം കിട്ടാൻ).
 - Google വഴി മാത്രം login ചെയ്തവർ WhatsApp വഴി വന്നാൽ പുതിയ account ആയിരിക്കും.
 - Meta-യുടെ നിരക്കുകൾ മാറാം. User അയയ്ക്കുന്ന മെസേജുകൾക്ക് ഇപ്പോൾ ചാർജ് ഇല്ല: https://developers.facebook.com/docs/whatsapp/pricing

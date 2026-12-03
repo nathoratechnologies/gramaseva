@@ -3,7 +3,7 @@ import type { Api } from './api';
 import { byNewest } from './api';
 import { makeSeed, type SeedData } from './seed';
 import type { Booking, Provider, RoleRequest, UserProfile, Contact, Timing, BloodDonor, Complaint, Listing, Seller, Ad, Payment, PaySettings, Enquiry, DeliveryBoy, Delivery, OrderReview, RatingStat } from '../types';
-import { DEFAULT_PAY, WEEK, directReviewId } from '../types';
+import { DEFAULT_PAY, WEEK, directReviewId, handOver } from '../types';
 import type { AuthUser } from './api';
 
 const KEY = 'gramaseva-demo-v1';
@@ -141,11 +141,8 @@ export function createDemoApi(): Api {
       save();
       emit();
     },
-    async findUserByPhone(phone) {
-      return wait(db.users.find((u) => u.phone === phone) ?? null);
-    },
-    async findUserByEmail(email) {
-      return wait(db.users.find((u) => u.email === email) ?? null);
+    async findUsers(by, value) {
+      return wait(db.users.filter((u) => u[by] === value));
     },
     async getMyRoleRequest(uid) {
       return wait(roleRequests.find((r) => r.uid === uid) ?? null);
@@ -492,7 +489,7 @@ export function createDemoApi(): Api {
     },
     async assignDelivery(d) {
       const old = extra.deliveries.find((x) => x.id === d.id);
-      extra.deliveries = [...extra.deliveries.filter((x) => x.id !== d.id), old ? { ...old, deliveryUid: d.deliveryUid, deliveryName: d.deliveryName, deliveryPhone: d.deliveryPhone, status: 'assigned', updatedAt: Date.now() } : d];
+      extra.deliveries = [...extra.deliveries.filter((x) => x.id !== d.id), old ? { ...old, ...handOver(old, d.deliveryUid), deliveryUid: d.deliveryUid, deliveryName: d.deliveryName, deliveryPhone: d.deliveryPhone, status: 'assigned', updatedAt: Date.now() } : d];
       saveExtra();
     },
     async updateDelivery(did, patch) { extra.deliveries = extra.deliveries.map((x) => (x.id === did ? { ...x, ...patch, id: did, updatedAt: Date.now() } : x)); saveExtra(); },
@@ -517,6 +514,7 @@ export function createDemoApi(): Api {
       const t = setInterval(send, 3000);
       return () => clearInterval(t);
     },
+    async listPastDeliveries(uid) { return wait(extra.deliveries.filter((d) => d.pastUids?.includes(uid))); },
     async listDeliveries(by, uid) {
       return wait(extra.deliveries.filter((d) => !by || d[by] === uid).sort((a, b) => b.updatedAt - a.updatedAt));
     },
@@ -525,6 +523,9 @@ export function createDemoApi(): Api {
     async listEnquiriesFrom(uid) { return wait(extra.enquiries.filter((e) => e.fromUid === uid).sort((a, b) => b.updatedAt - a.updatedAt)); },
     async updateEnquiry(eid, status, reply) {
       extra.enquiries = extra.enquiries.map((e) => (e.id === eid ? { ...e, status, updatedAt: Date.now(), replies: reply ? [...e.replies, reply] : e.replies } : e));
+      if (status === 'cancelled' || status === 'declined') {
+        extra.deliveries = extra.deliveries.map((d) => (d.id === eid && ['assigned', 'accepted', 'picked'].includes(d.status) ? { ...d, status: 'cancelled', updatedAt: Date.now() } : d));
+      }
       saveExtra();
     },
     async recordCash(p, byName) {

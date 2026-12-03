@@ -153,6 +153,7 @@ export function StarRow({ value, count }: { value: number; count?: number }) {
 
 export function CallButton({ phone, off }: { phone: string; off?: boolean }) {
   const { L } = useApp();
+  if (!phone) return null; // the person chose not to share their number
   return (
     <a className={'callbtn' + (off ? ' off' : '')} href={telHref(phone)} aria-label={L('വിളിക്കുക', 'Call')} onClick={(e) => e.stopPropagation()}>
       <Phone size={22} aria-hidden />

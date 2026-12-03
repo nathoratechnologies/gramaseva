@@ -6,7 +6,7 @@ import { getPosition, placeName, searchPlaces, type PlaceHit } from '../lib/geo'
 import { myPoint } from '../lib/pincode';
 import { LiveMap, RoutePickMap, type MapPoint } from '../components/LazyMap';
 import { Avatar, CatIcon, Empty, LoadError, Loading, Screen, StarRow } from '../components/ui';
-import { CAT_LABEL, isFree, km, rateText, rating, telHref, timeAgo, todayISO } from '../lib/util';
+import { CAT_LABEL, bookingContact, isFree, km, rateText, rating, telHref, timeAgo, todayISO } from '../lib/util';
 import { VEHICLE_CATS, type Booking, type VehicleCategory } from '../types';
 import { withReach } from './Workers';
 
@@ -40,13 +40,16 @@ export function Ride() {
   const autoText = useRef({ from: true, to: true });
   const seq = useRef({ from: 0, to: 0 });
   const hasTo = useRef(false);
+  const touchedFrom = useRef(false); // the person chose or typed a pick-up: a late GPS answer must not replace it
+  const pinText = useRef({ from: '', to: '' }); // the text that belongs to each pin
 
-  const place = (which: 'from' | 'to', p: LL, fallback?: string) => {
+  const place = (which: 'from' | 'to', p: LL, fallback?: string, label?: string) => {
     (which === 'from' ? setFromPt : setToPt)(p);
     if (which === 'to') hasTo.current = true;
     else if (!hasTo.current) setActive('to'); // pick-up set: next tap sets the drop
-    if (!autoText.current[which]) return;
-    const setText = which === 'from' ? setFrom : setTo;
+    if (!autoText.current[which]) { pinText.current[which] = label ?? (which === 'from' ? from : to); return; }
+    const setText = (t: string) => { pinText.current[which] = t; (which === 'from' ? setFrom : setTo)(t); };
+    pinText.current[which] = '';
     if (fallback) setText(fallback);
     const n = ++seq.current[which];
     void placeName(p.lat, p.lng, lang).then((name) => {
@@ -58,17 +61,28 @@ export function Ride() {
     autoText.current[which] = false;
     seq.current[which]++; // ignore a name lookup still on its way
     (which === 'from' ? setFrom : setTo)(h.name);
-    place(which, { lat: h.lat, lng: h.lng });
+    if (which === 'from') touchedFrom.current = true;
+    place(which, { lat: h.lat, lng: h.lng }, undefined, h.name);
   };
   const near = fromPt ?? myPoint(profile, homeVillage);
   const typed = (which: 'from' | 'to', text: string) => {
     autoText.current[which] = !text.trim();
+    seq.current[which]++; // ignore a name lookup still on its way
+    if (which === 'from') touchedFrom.current = true;
+    // Another place is being typed: drop the old pin. (Adding details after the name keeps it.)
+    if (!text.trim() || !text.startsWith(pinText.current[which])) {
+      (which === 'from' ? setFromPt : setToPt)(null);
+      if (which === 'to') hasTo.current = false;
+    }
     (which === 'from' ? setFrom : setTo)(text);
   };
   async function myLocation(quiet = false) {
     setLocating(true);
-    try { place('from', await getPosition(), L('എന്റെ ഇപ്പോഴത്തെ സ്ഥലം', 'My current location')); }
-    catch { if (!quiet) toast(L('Location കിട്ടിയില്ല. Phone-ലെ location ഓൺ ആക്കുക, അല്ലെങ്കിൽ map-ൽ തൊടുക.', "Couldn't get your location. Turn it on, or tap the map.")); }
+    try {
+      const here = await getPosition();
+      if (quiet && touchedFrom.current) return;
+      place('from', here, L('എന്റെ ഇപ്പോഴത്തെ സ്ഥലം', 'My current location'));
+    } catch { if (!quiet) toast(L('Location കിട്ടിയില്ല. Phone-ലെ location ഓൺ ആക്കുക, അല്ലെങ്കിൽ map-ൽ തൊടുക.', "Couldn't get your location. Turn it on, or tap the map.")); }
     finally { setLocating(false); }
   }
   // Like taxi apps: start from where the phone is.
@@ -95,7 +109,7 @@ export function Ride() {
         </button>
       </div>
       <div style={{ position: 'relative' }}>
-        <RoutePickMap from={fromPt} to={toPt} active={active} center={myPoint(profile, homeVillage)} onChange={(w, p) => place(w, p)} height={300} />
+        <RoutePickMap from={fromPt} to={toPt} active={active} center={myPoint(profile, homeVillage)} onChange={(w, p) => { if (w === 'from') touchedFrom.current = true; place(w, p); }} height={300} />
         <button type="button" className="btn sm" disabled={locating} onClick={() => myLocation()}
           style={{ position: 'absolute', right: 10, bottom: 10, zIndex: 500, boxShadow: '0 2px 8px rgba(0,0,0,.25)' }}>
           <LocateFixed size={16} aria-hidden /> {locating ? '…' : L('എന്റെ സ്ഥലം', 'My location')}
@@ -159,7 +173,7 @@ export function Drivers() {
     setBusy(pid);
     try {
       const id = await api.createBooking({
-        type: 'ride', customerId: profile.uid, customerName: profile.name, customerPhone: profile.phone,
+        type: 'ride', customerId: profile.uid, ...bookingContact(profile),
         providerId: p.uid, providerName: p.name, providerPhone: p.phone, villageId: p.villageId,
         category: v, date: sp.get('date') ?? todayISO(), slot: sp.get('time') ?? 'now', details: '',
         from: sp.get('from') ?? '', to: sp.get('to') ?? '', status: 'requested', rated: false, createdAt: Date.now(),

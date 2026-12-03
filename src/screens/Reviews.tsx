@@ -6,7 +6,7 @@ import { timeAgo } from '../lib/util';
 import { directReviewId, type Delivery, type Enquiry, type OrderReviewKind } from '../types';
 
 /** The shop can be rated once the order is done or delivered; the delivery person once something was delivered. */
-export const canRateShop = (e: Enquiry, d?: Delivery) => e.status === 'done' || d?.status === 'delivered' || (d?.deliveredCount ?? 0) > 0;
+export const canRateShop = (e: Enquiry, d?: Delivery) => e.status === 'done' || d?.status === 'delivered' || (d?.deliveredCount ?? 0) > 0 || !!d?.past?.length;
 export const canRateDelivery = (d?: Delivery) => !!d && !!d.deliveryUid && (d.status === 'delivered' || d.deliveredCount > 0);
 export const reviewId = (kind: OrderReviewKind, enquiryId: string) => `${kind}_${enquiryId}`;
 

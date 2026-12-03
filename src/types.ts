@@ -482,7 +482,10 @@ export interface Delivery {
   status: DeliveryStatus;
   deliveredCount: number; // daily / weekly orders: one per delivery done
   lastDeliveredAt?: number;
-  log?: number[]; // time of each delivery (for monthly bills)
+  log?: number[]; // time of each delivery by the current delivery person
+  /** Regular orders moved to someone else: who delivered before, and when. */
+  past?: { uid: string; log: number[] }[];
+  pastUids?: string[];
   itemsTotal?: number; // ₹ to collect for the goods (give to the shop)
   deliveryFee?: number; // ₹ the delivery person keeps, per delivery
   /** Live position of the delivery person while the job is open (sent from their phone every ~15 s). */
@@ -500,6 +503,16 @@ export function deliveryCharge(p: Pick<PaySettings, 'delBase' | 'delBaseKm' | 'd
   const road = Math.round(straightKm * 13) / 10;
   return { fee: p.delBase + Math.max(0, Math.ceil(road - p.delBaseKm)) * p.delPerKm, km: road };
 }
+/** Fields to change when a delivery moves to another person: the old person keeps their own deliveries (and pay). */
+export const handOver = (d: Delivery, toUid: string): Partial<Delivery> => (d.deliveryUid === toUid || !d.log?.length ? {}
+  : { past: [...(d.past ?? []), { uid: d.deliveryUid, log: d.log }], pastUids: [...(d.pastUids ?? []), d.deliveryUid], log: [], deliveredCount: 0 });
+/** Every delivery of the order, or only those by one person. */
+export const deliveryLog = (d: Delivery | undefined, uid?: string): number[] => (d
+  ? [...(d.past ?? []).filter((p) => !uid || p.uid === uid).flatMap((p) => p.log), ...(!uid || d.deliveryUid === uid ? d.log ?? [] : [])] : []);
+
+/** Deliveries done before the job moved to another person (all, or those by one person). */
+export const pastCount = (d: Delivery, uid?: string) => (d.past ?? []).filter((p) => !uid || p.uid === uid).reduce((n, p) => n + p.log.length, 0);
+
 /** Deliveries recorded in a calendar month (from the delivery log). */
 export const inMonth = (log: number[] | undefined, at = new Date()) =>
   (log ?? []).filter((t) => { const d = new Date(t); return d.getFullYear() === at.getFullYear() && d.getMonth() === at.getMonth(); }).length;
