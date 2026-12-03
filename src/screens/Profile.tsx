@@ -69,6 +69,7 @@ export function Profile() {
       <Row to="/profile/delete" icon={<Trash2 size={20} />} label={L('എന്റെ data delete ചെയ്യുക', 'Delete my data')} danger />
       <Row icon={<LogOut size={20} />} label="Logout" danger onClick={async () => { await api.signOut(); toast(L('Logout ചെയ്തു', 'Logged out')); nav('/'); }} />
       <p className="muted small center" style={{ fontSize: 11.5 }}>{L(...DISCLAIMER)}</p>
+      <p className="center small"><a className="link" href="./privacy.html">{L('സ്വകാര്യതാ നയം', 'Privacy policy')}</a></p>
       <p className="muted small center">ഗ്രാമസേവ · v1.0{api.mode === 'demo' ? ' · Demo' : ''}</p>
     </Screen>
   );
@@ -148,23 +149,36 @@ export function DeleteData() {
   const { api, profile, L, toast } = useApp();
   const nav = useNavigate();
   const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   if (!profile) return null;
   const word = L('ഡിലീറ്റ്', 'DELETE');
   return (
     <Screen title={L('എന്റെ data delete ചെയ്യുക', 'Delete my data')}>
       <div className="notice bad">
-        {L('നിങ്ങളുടെ profile, സേവനദാതാവ് വിവരങ്ങൾ എന്നിവ ഗ്രാമസേവയിൽ നിന്ന് മാറ്റും. ഇത് തിരിച്ചെടുക്കാൻ പറ്റില്ല.',
-          'Your profile and provider details will be removed from Gramaseva. This cannot be undone.')}
+        {L('നിങ്ങളുടെ profile, സേവനദാതാവ് വിവരങ്ങൾ, വിൽപ്പന സാധനങ്ങൾ, പരസ്യങ്ങൾ, പരാതികൾ എന്നിവ ഗ്രാമസേവയിൽ നിന്ന് മാറ്റും. ഇത് തിരിച്ചെടുക്കാൻ പറ്റില്ല.',
+          'Your profile, provider details, items for sale, ads and complaints will be removed from Gramaseva. This cannot be undone.')}
       </div>
       <div className="field">
         <label htmlFor="confirm">{L(`ഉറപ്പാണെങ്കിൽ "${word}" എന്ന് type ചെയ്യുക`, `Type "${word}" to confirm`)}</label>
         <input id="confirm" className="input" value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
       <div className="spacer" />
-      <button className="btn block danger" disabled={typed.trim() !== word} onClick={async () => {
-        await api.deleteMyData(profile.uid);
-        toast(L('നിങ്ങളുടെ data delete ചെയ്തു', 'Your data was deleted'));
-        nav('/');
+      {error && <div className="notice bad">{error}</div>}
+      <button className="btn block danger" disabled={busy || typed.trim() !== word} onClick={async () => {
+        setBusy(true);
+        setError('');
+        try {
+          await api.deleteMyData(profile.uid);
+          toast(L('നിങ്ങളുടെ data delete ചെയ്തു', 'Your data was deleted'));
+          nav('/');
+        } catch (e) {
+          console.error(e);
+          setError((e as { code?: string }).code === 'auth/requires-recent-login'
+            ? L('സുരക്ഷയ്ക്കായി: Logout ചെയ്ത് വീണ്ടും login ചെയ്ത ഉടനെ delete ചെയ്യുക.', 'For safety: log out, log in again, then delete right away.')
+            : L('Delete ചെയ്യാൻ പറ്റിയില്ല. വീണ്ടും ശ്രമിക്കുക.', "Couldn't delete. Please try again."));
+          setBusy(false);
+        }
       }}>{L('എല്ലാം delete ചെയ്യുക', 'Delete everything')}</button>
     </Screen>
   );

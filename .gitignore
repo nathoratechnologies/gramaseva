@@ -14,3 +14,12 @@ whatsapp-login/.wrangler
 whatsapp-login/.dev.vars
 *service-account*.json
 *-firebase-adminsdk-*.json
+
+# Android build output and signing files
+android/.gradle
+android/build
+android/app/build
+android/build.log
+android/local.properties
+*.jks
+*.aab

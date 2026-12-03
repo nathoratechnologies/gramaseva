@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Camera, Copy, Megaphone, Pencil, Phone, Plus, ShoppingBasket, Trash2, Wallet } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
 import { CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
@@ -41,7 +41,7 @@ export function priceText(l: Pick<Listing, 'price' | 'unit'>, L: (a: string, b: 
 export function Market() {
   const { cat } = useParams();
   const nav = useNavigate();
-  const { api, reachIds, villages, lang, L, pair } = useApp();
+  const { api, profile, reachIds, villages, lang, L, pair } = useApp();
   const [kind, setKind] = useState<ListingKind | ''>('');
   const [onlyPin, setOnlyPin] = useState(false);
   const near = useNear();
@@ -103,6 +103,9 @@ export function Market() {
           <div className="spacer" />
           <CallWhatsApp phone={l.phone} text={L(`നമസ്കാരം, ഗ്രാമസേവയിൽ "${l.title}" കണ്ടു.`, `Hello, I saw "${l.title}" on Gramaseva.`)} />
           {l.kind !== 'buy' && <><div className="spacer" /><OrderButton to={l.sellerUid} kind="listing" listingId={l.id} label={l.kind === 'rent' ? L('വാടകയ്ക്ക് ചോദിക്കുക', 'Ask to rent') : L('ഓർഡർ ചെയ്യുക', 'Order')} /></>}
+          {l.sellerUid !== profile?.uid && <p className="small" style={{ textAlign: 'right', marginTop: 8 }}>
+            <Link to="/market/report" className="muted" state={{ id: l.id, title: l.title, sellerUid: l.sellerUid, sellerName: l.sellerName, villageId: l.villageId }}>⚑ {L('പരാതി നൽകുക', 'Report')}</Link>
+          </p>}
         </div>
       ))}
       {list && rows.length === 0 && (
@@ -110,6 +113,40 @@ export function Market() {
           <Link to="/market/sell" className="btn">{L('ചേർക്കുക', 'Add')}</Link>
         </Empty>
       )}
+    </Screen>
+  );
+}
+
+/** Report an item for sale to the village coordinator (Google Play asks for this on anything users post). */
+export function ReportListing() {
+  const { api, profile, L, toast } = useApp();
+  const nav = useNavigate();
+  const item = useLocation().state as { id: string; title: string; sellerUid: string; sellerName: string; villageId: string } | null;
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!item || !profile) return <Navigate to="/market" replace />;
+  const reasons = [L('തട്ടിപ്പ് / വ്യാജം', 'Scam or fake'), L('വിൽക്കാൻ പാടില്ലാത്ത സാധനം', 'Not allowed to be sold'), L('മോശം വാക്കോ ചിത്രമോ', 'Offensive words or photo'), L('മറ്റുള്ളവ', 'Something else')];
+  async function send() {
+    if (!item || !profile) return;
+    setBusy(true);
+    try {
+      await api.createReport({
+        reportedBy: profile.uid, reporterName: profile.name, againstId: item.sellerUid, againstName: `${item.sellerName} · ${item.title}`,
+        listingId: item.id, villageId: item.villageId, reason, status: 'open', createdAt: Date.now(),
+      });
+      toast(L('പരാതി Village Coordinator-ന് അയച്ചു', 'Report sent to the village coordinator'));
+      nav(-1);
+    } catch (e) {
+      console.error(e);
+      toast(L('അയയ്ക്കാൻ പറ്റിയില്ല', "Couldn't send"));
+      setBusy(false);
+    }
+  }
+  return (
+    <Screen title={L('പരാതി നൽകുക', 'Report an item')} sub={item.title}>
+      {reasons.map((r) => <button key={r} className={'chip' + (reason === r ? ' on' : '')} style={{ justifyContent: 'flex-start', minHeight: 48 }} onClick={() => setReason(r)}>{r}</button>)}
+      <div className="spacer" />
+      <button className="btn block danger" disabled={!reason || busy} onClick={send}>{L('പരാതി അയയ്ക്കുക', 'Send report')}</button>
     </Screen>
   );
 }

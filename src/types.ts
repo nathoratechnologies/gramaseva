@@ -195,6 +195,8 @@ export interface Report {
   reporterName: string;
   againstId: string;
   againstName: string;
+  /** Set when the report is about an item for sale. */
+  listingId?: string;
   villageId: string;
   reason: string;
   status: 'open' | 'resolved';

@@ -106,7 +106,8 @@ service cloud.firestore {
         && resource.data.status == 'rejected'
         && request.resource.data.uid == uid
         && request.resource.data.status == 'pending');
-      allow delete: if isSuper();
+      // The person may remove their own request (deleting their account).
+      allow delete: if isSuper() || (signedIn() && request.auth.uid == uid);
     }
 
     // ---------- Service providers (workers and drivers) ----------

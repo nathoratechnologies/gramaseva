@@ -7,7 +7,7 @@ import { Emergency, Home } from './screens/Home';
 import { NewsDetail, NewsList, SuggestNews } from './screens/News';
 import { MoreWorks } from './screens/Workers';
 import { Shops } from './screens/Shops';
-import { AdForm, Market, MyMarket, Pay, SellForm } from './screens/Market';
+import { AdForm, Market, MyMarket, Pay, ReportListing, SellForm } from './screens/Market';
 import { Business } from './screens/Business';
 import { OrderForm, Orders } from './screens/Orders';
 import { DeliveryBoys, DeliveryHome, DeliveryJoin } from './screens/Delivery';
@@ -102,6 +102,7 @@ function Shell() {
         <Route path="/market/c/:cat" element={<Market />} />
         <Route path="/market/sell" element={<SellForm />} />
         <Route path="/market/edit/:id" element={<SellForm />} />
+        <Route path="/market/report" element={<ReportListing />} />
         <Route path="/market/my" element={<MyMarket />} />
         <Route path="/ads/new" element={<AdForm />} />
         <Route path="/pay" element={<Pay />} />

@@ -288,7 +288,9 @@ function ReportsAdmin({ villageId }: { villageId: string }) {
               <span className="muted small">{L('പരാതി നൽകിയത്', 'From')}: {r.reporterName} · {timeAgo(r.createdAt, lang)}</span>
             </span>
             {r.status === 'open' ? <>
-              <button className="btn sm danger" onClick={async () => { await api.reviewProvider(r.againstId, 'blocked', false); await api.resolveReport(r.id); toast(L('Block ചെയ്തു', 'Blocked')); reload(); }}>Block</button>
+              {r.listingId
+                ? <button className="btn sm danger" onClick={async () => { await api.deleteListing(r.listingId!); await api.resolveReport(r.id); toast(L('സാധനം നീക്കി', 'Item removed')); reload(); }}>{L('സാധനം നീക്കുക', 'Remove item')}</button>
+                : <button className="btn sm danger" onClick={async () => { await api.reviewProvider(r.againstId, 'blocked', false); await api.resolveReport(r.id); toast(L('Block ചെയ്തു', 'Blocked')); reload(); }}>Block</button>}
               <button className="btn sm outline" onClick={async () => { await api.resolveReport(r.id); reload(); }}>{L('പരിഹരിച്ചു', 'Resolved')}</button>
             </> : <span className="badge grey">{L('പരിഹരിച്ചു', 'Resolved')}</span>}
           </div>

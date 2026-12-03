@@ -160,10 +160,27 @@ export function createFirebaseApi(): Api {
       await setDoc(doc(db, 'users', p.uid), p);
     },
     async deleteMyData(uid) {
-      await deleteDoc(doc(db, 'providers', uid)).catch(() => undefined);
+      // Firebase only deletes a login within 5 minutes of signing in. Check first, so nothing is left half deleted.
+      const signedInAt = Date.parse(auth.currentUser?.metadata.lastSignInTime ?? '') || 0;
+      if (Date.now() - signedInAt > 4 * 60000) throw Object.assign(new Error('recent login needed'), { code: 'auth/requires-recent-login' });
+      // Records that don't exist (or a blocked provider's) answer "permission-denied"; any other error stops the delete.
+      const drop = (path: string, id: string) => deleteDoc(doc(db, path, id)).catch((e) => { if (e?.code !== 'permission-denied') throw e; });
+      await drop('providers', uid);
       // The phone number must not stay in the blood-donor list or the ASHA directory after the person leaves.
-      await deleteDoc(doc(db, 'bloodDonors', uid)).catch(() => undefined);
-      await deleteDoc(doc(db, 'contacts', 'asha_' + uid)).catch(() => undefined);
+      await drop('bloodDonors', uid);
+      await drop('contacts', 'asha_' + uid);
+      await drop('roleRequests', uid);
+      for (const [path, field] of [['listings', 'sellerUid'], ['ads', 'uid'], ['complaints', 'fromUid']]) {
+        const s = await getDocs(query(collection(db, path), where(field, '==', uid)));
+        await Promise.all(s.docs.map((d) => deleteDoc(d.ref)));
+      }
+      // Only the owner may remove these records (they hold fee dates), so the person's details are blanked instead.
+      for (const path of ['sellers', 'deliveryBoys']) {
+        const ref = doc(db, path, uid);
+        if ((await getDoc(ref)).exists()) {
+          await updateDoc(ref, { name: '', phone: '', villageId: '', ...(path === 'deliveryBoys' ? { available: false, ward: '', area: '', pincode: '' } : {}) });
+        }
+      }
       await deleteDoc(doc(db, 'users', uid));
       await auth.currentUser?.delete().catch(() => signOut(auth));
     },
