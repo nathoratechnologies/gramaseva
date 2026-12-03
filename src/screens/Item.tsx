@@ -1,0 +1,36 @@
+import { useParams } from 'react-router-dom';
+import { useApp, useLoad } from '../lib/app';
+import { CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
+import { StatStars } from '../components/near';
+import { ITEM_LABEL, priceText } from './Market';
+import { OrderButton } from './Orders';
+import { PageReviews } from './Reviews';
+
+/** One item for sale / rent: details, order and reviews. */
+export function ItemPage() {
+  const { id = '' } = useParams();
+  const { api, profile, L, pair } = useApp();
+  const [l, reload, err] = useLoad(() => api.getListing(id), [id]);
+  const [stat, reloadStat] = useLoad(() => api.getRatingStats('item', [id]).then((s) => s[id] ?? null).catch(() => null), [id]);
+  if (err) return <Screen title=""><LoadError retry={reload} /></Screen>;
+  if (l === undefined) return <Screen title=""><Loading /></Screen>;
+  if (l === null) return <Screen title=""><Empty text={L('ഈ സാധനം ഇപ്പോൾ ഇല്ല.', 'This item is no longer available.')} /></Screen>;
+  const own = l.sellerUid === profile?.uid;
+  const label = ITEM_LABEL[l.category];
+  return (
+    <Screen title={l.title}>
+      {l.photo
+        ? <img src={l.photo} alt={l.title} style={{ width: '100%', maxHeight: 300, objectFit: 'cover', borderRadius: 16 }} />
+        : <span aria-hidden style={{ display: 'grid', placeItems: 'center', height: 140, fontSize: 72, borderRadius: 16, background: '#f4f6f2' }}>{label[2]}</span>}
+      <div className="stack" style={{ gap: 4 }}>
+        <b className="h2">{priceText(l, L)}</b>
+        <StatStars s={stat ?? undefined} />
+        <span className="muted">{pair([label[0], label[1]])} · {l.shopName || l.sellerName}</span>
+        {l.note && <span>{l.note}</span>}
+      </div>
+      {!own && <CallWhatsApp phone={l.phone} text={L(`നമസ്കാരം, ഗ്രാമസേവയിൽ "${l.title}" കണ്ടു.`, `Hello, I saw "${l.title}" on Gramaseva.`)} />}
+      {l.kind !== 'buy' && l.inStock !== false && <OrderButton to={l.sellerUid} kind="listing" listingId={l.id} />}
+      <PageReviews kind="item" id={l.id} name={l.title} own={own} onDone={reloadStat} />
+    </Screen>
+  );
+}

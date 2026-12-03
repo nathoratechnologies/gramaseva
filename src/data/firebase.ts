@@ -16,7 +16,7 @@ import type {
   Booking, News, Provider, Report, Review, RoleRequest, UserProfile, Village, Contact, Timing, BloodDonor, Complaint,
   Listing, Seller, Ad, Payment, PaySettings, Enquiry, DeliveryBoy, Delivery, OrderReview, RatingStat,
 } from '../types';
-import { DEFAULT_PAY, WEEK } from '../types';
+import { DEFAULT_PAY, WEEK, directReviewId } from '../types';
 import { loginEmail, mobileEmail, phoneFromMobileEmail } from '../lib/owner';
 
 export const firebaseConfig = {
@@ -357,6 +357,13 @@ export function createFirebaseApi(): Api {
       batch.update(doc(db, 'bookings', booking.id), { rated: true });
       await batch.commit();
     },
+    async rateProvider(providerId, customerId, customerName, stars, comment) {
+      const id = directReviewId(providerId, customerId);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'reviews', id), { providerId, customerId, customerName, stars, comment, createdAt: Date.now() });
+      batch.update(doc(db, 'providers', providerId), { ratingSum: increment(stars), ratingCount: increment(1), lastReviewId: id });
+      await batch.commit();
+    },
     async listReviews(providerId) {
       return (await many<Review>('reviews', where('providerId', '==', providerId))).sort(byNewest);
     },
@@ -494,6 +501,9 @@ export function createFirebaseApi(): Api {
       if (!villageIds) return (await many<Listing>('listings')).sort(byNewest);
       const parts = await Promise.all(chunk30(villageIds).map((c) => many<Listing>('listings', where('villageId', 'in', c), where('active', '==', true))));
       return parts.flat().sort(byNewest);
+    },
+    async getListing(id) {
+      return one<Listing>('listings', id);
     },
     async listMyListings(uid) {
       return (await many<Listing>('listings', where('sellerUid', '==', uid))).sort(byNewest);

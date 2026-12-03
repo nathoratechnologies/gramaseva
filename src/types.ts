@@ -162,7 +162,7 @@ export interface Booking {
 }
 
 export interface Review {
-  id: string; // = bookingId, so one review per booking
+  id: string; // = bookingId (one per booking), or providerId~customerId for a review given straight from the profile
   providerId: string;
   customerId: string;
   customerName: string;
@@ -171,13 +171,17 @@ export interface Review {
   createdAt: number;
 }
 
-/** Review of a shop / seller or a delivery person after an order (id = `${kind}_${enquiryId}`: one each per order). */
-export type OrderReviewKind = 'shop' | 'delivery';
+/**
+ * Review of a shop / seller, a delivery person or an item for sale (id = `${kind}_${enquiryId}`: one each per order).
+ * A review given straight from the shop or item page has enquiryId = directReviewId(target, person): one per person.
+ */
+export type OrderReviewKind = 'shop' | 'delivery' | 'item';
+export const directReviewId = (target: string, uid: string) => `${target}~${uid}`;
 export interface OrderReview {
   id: string;
   kind: OrderReviewKind;
   enquiryId: string;
-  targetUid: string; // shop owner / seller, or delivery person
+  targetUid: string; // shop owner / seller, delivery person, or the item's id
   targetName: string;
   fromUid: string;
   fromName: string;

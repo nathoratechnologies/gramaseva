@@ -5,7 +5,8 @@ import { useApp, useLoad } from '../lib/app';
 import { BottomNav, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { HomeLocation } from '../components/HomeLocation';
 import { km } from '../lib/util';
-import { LISTING_CATS, ORDER_FREQS, deliveryCharge, sellerActive, type Listing, type ListingCat, type OrderFreq } from '../types';
+import { StatStars } from '../components/near';
+import { LISTING_CATS, ORDER_FREQS, deliveryCharge, sellerActive, type Listing, type ListingCat, type OrderFreq, type RatingStat } from '../types';
 import { ITEM_LABEL, usePay } from './Market';
 import { FREQ_LABEL } from './Orders';
 
@@ -46,16 +47,21 @@ export function useCartAdd() {
   return { cart, qtyOf, count, total, add };
 }
 
+/** An item with its review stars (when it has any). */
+export type Product = Listing & { stat?: RatingStat };
+
 /** Products that can be bought now: priced "sell" items from sellers whose period is active. */
-export async function loadProducts(api: ReturnType<typeof useApp>['api'], reachIds: string[]) {
+export async function loadProducts(api: ReturnType<typeof useApp>['api'], reachIds: string[]): Promise<Product[]> {
   const all = (await api.listListings(reachIds)).filter((l) => l.kind === 'sell' && l.price > 0 && l.active !== false);
   const sellers = await api.listSellers([...new Set(all.map((l) => l.sellerUid))]);
   const ok = new Set(sellers.filter((s) => sellerActive(s)).map((s) => s.uid));
-  return all.filter((l) => ok.has(l.sellerUid));
+  const rows = all.filter((l) => ok.has(l.sellerUid));
+  const stats: Record<string, RatingStat> = await api.getRatingStats('item', rows.map((l) => l.id)).catch(() => ({}));
+  return rows.map((l) => ({ ...l, stat: stats[l.id] }));
 }
 
 /** Blinkit-style product card. The seller sees "Remove" on their own item instead of ADD. */
-export function ProductCard({ l, qty, onAdd, onRemoved, width }: { l: Listing; qty: number; onAdd: (d: number) => void; onRemoved?: () => void; width?: number }) {
+export function ProductCard({ l, qty, onAdd, onRemoved, width }: { l: Product; qty: number; onAdd: (d: number) => void; onRemoved?: () => void; width?: number }) {
   const { api, profile, villages, L, toast } = useApp();
   const out = l.inStock === false;
   const mine = !!profile && l.sellerUid === profile.uid;
@@ -69,12 +75,15 @@ export function ProductCard({ l, qty, onAdd, onRemoved, width }: { l: Listing; q
   }
   return (
     <div className="pcard" style={{ opacity: out ? 0.6 : 1, ...(width ? { width, flex: 'none' } : {}) }}>
-      <div className="pimg">
+      <Link to={`/item/${l.id}`} className="pimg" style={{ textDecoration: 'none' }} aria-label={l.title}>
         {l.photo ? <img src={l.photo} alt="" /> : <span aria-hidden>{ITEM_LABEL[l.category][2]}</span>}
         {mine && <span className="ptag mine">{L('എന്റേത്', 'Mine')}</span>}
-      </div>
+      </Link>
       {daily && <span className="pchip">🕖 {L('ദിവസവും കിട്ടും', 'Daily')}</span>}
       <b className="ptitle">{l.title}</b>
+      <Link to={`/item/${l.id}`} className="small" style={{ textDecoration: 'none', color: 'var(--muted)' }}>
+        {l.stat?.count ? <StatStars s={l.stat} /> : <>☆ {L('റിവ്യൂ', 'Review')}</>}
+      </Link>
       {l.unit && <span className="muted" style={{ fontSize: 12 }}>{l.unit}</span>}
       <span className="muted" style={{ fontSize: 12 }}>{l.shopName || l.sellerName}{v && !l.shopName ? ` · ${v.name}` : ''}</span>
       <span className="row between nowrap" style={{ marginTop: 'auto', paddingTop: 4 }}>

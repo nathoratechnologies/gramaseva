@@ -103,6 +103,7 @@ export function Market() {
           <div className="spacer" />
           <CallWhatsApp phone={l.phone} text={L(`നമസ്കാരം, ഗ്രാമസേവയിൽ "${l.title}" കണ്ടു.`, `Hello, I saw "${l.title}" on Gramaseva.`)} />
           {l.kind !== 'buy' && <><div className="spacer" /><OrderButton to={l.sellerUid} kind="listing" listingId={l.id} label={l.kind === 'rent' ? L('വാടകയ്ക്ക് ചോദിക്കുക', 'Ask to rent') : L('ഓർഡർ ചെയ്യുക', 'Order')} /></>}
+          {l.kind !== 'buy' && <p className="small" style={{ float: 'left', marginTop: 8 }}><Link to={`/item/${l.id}`} className="link">★ {L('റിവ്യൂ', 'Reviews')}</Link></p>}
           {l.sellerUid !== profile?.uid && <p className="small" style={{ textAlign: 'right', marginTop: 8 }}>
             <Link to="/market/report" className="muted" state={{ id: l.id, title: l.title, sellerUid: l.sellerUid, sellerName: l.sellerName, villageId: l.villageId }}>⚑ {L('പരാതി നൽകുക', 'Report')}</Link>
           </p>}

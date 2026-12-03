@@ -183,7 +183,7 @@ export function ProviderRegister() {
     try {
       const p: Provider = {
         uid: profile.uid, name: profile.name, phone: profile.phone, villageId: village.id, ...(profile.ward ? { ward: profile.ward } : {}), category: cat,
-        rate: shop ? 0 : Number(rate), rateUnit: unit, radiusKm: shop ? 5 : radius, lat: p0?.lat ?? profile.pinLat ?? village.lat, lng: p0?.lng ?? profile.pinLng ?? village.lng,
+        rate: shop ? 0 : Number(rate), rateUnit: unit, radiusKm: shop ? 5 : vehicle ? 25 : radius, lat: p0?.lat ?? profile.pinLat ?? village.lat, lng: p0?.lng ?? profile.pinLng ?? village.lng,
         ...(profile.pincode ? { pincode: profile.pincode } : {}),
         availableUntil: p0?.availableUntil ?? 0, status: p0?.status ?? 'approved', verified: p0?.verified ?? false,
         ratingSum: p0?.ratingSum ?? 0, ratingCount: p0?.ratingCount ?? 0, createdAt: p0?.createdAt ?? Date.now(),
@@ -241,9 +241,10 @@ export function ProviderRegister() {
         <div className="field"><label htmlFor="veh">{L('വാഹന നമ്പർ', 'Vehicle number')}</label><input id="veh" className="input" value={vehicleNo} onChange={(e) => setVehicleNo(e.target.value)} placeholder="KL 08 AB 1234" /></div>
       )}
       {!shop && <><div className="field"><label htmlFor="yrs">{L('എത്ര വർഷത്തെ പരിചയം', 'Years of experience')}</label><input id="yrs" className="input" inputMode="numeric" value={years} onChange={(e) => setYears(e.target.value.replace(/\D/g, ''))} /></div>
-      <div className="row between"><label htmlFor="radius" className="section">{L('എത്ര ദൂരം വരെ പോകും?', 'How far will you travel?')}</label><span className="badge num">{radius} km</span></div>
+      {/* Drivers pick up and drop anywhere, so only workers are asked how far they go. */}
+      {!vehicle && <><div className="row between"><label htmlFor="radius" className="section">{L('എത്ര ദൂരം വരെ പോകും?', 'How far will you travel?')}</label><span className="badge num">{radius} km</span></div>
       <input id="radius" className="slider" type="range" min={1} max={20} value={radius} onChange={(e) => setRadius(Number(e.target.value))} />
-      <p className="muted small">{L('ഈ ദൂരത്തിനുള്ളിലെ അടുത്ത വില്ലേജുകളിലെ ആൾക്കാർക്കും നിങ്ങളെ കാണാം.', 'People in nearby villages within this distance can also find you.')}</p></>}
+      <p className="muted small">{L('ഈ ദൂരത്തിനുള്ളിലെ അടുത്ത വില്ലേജുകളിലെ ആൾക്കാർക്കും നിങ്ങളെ കാണാം.', 'People in nearby villages within this distance can also find you.')}</p></>}</>}
       <div className="field"><label htmlFor="about">{shop ? L('കടയെക്കുറിച്ച് (വേണമെങ്കിൽ)', 'About the shop (optional)') : L('നിങ്ങളെക്കുറിച്ച് (വേണമെങ്കിൽ)', 'About you (optional)')}</label><textarea id="about" className="input" rows={3} value={about} onChange={(e) => setAbout(e.target.value)} maxLength={300} placeholder={L('ഉദാ: പൈപ്പ്, ടാങ്ക്, മോട്ടോർ ഫിറ്റിംഗ്', 'e.g. Pipes, tanks, motor fitting')} /></div>
       {!p0 && (
         <button className="card tap" onClick={() => setAgree(!agree)} role="checkbox" aria-checked={agree}>

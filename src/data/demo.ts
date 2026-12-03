@@ -3,7 +3,7 @@ import type { Api } from './api';
 import { byNewest } from './api';
 import { makeSeed, type SeedData } from './seed';
 import type { Booking, Provider, RoleRequest, UserProfile, Contact, Timing, BloodDonor, Complaint, Listing, Seller, Ad, Payment, PaySettings, Enquiry, DeliveryBoy, Delivery, OrderReview, RatingStat } from '../types';
-import { DEFAULT_PAY, WEEK } from '../types';
+import { DEFAULT_PAY, WEEK, directReviewId } from '../types';
 import type { AuthUser } from './api';
 
 const KEY = 'gramaseva-demo-v1';
@@ -314,6 +314,14 @@ export function createDemoApi(): Api {
       db.bookings = db.bookings.map((b) => (b.id === booking.id ? { ...b, rated: true, status: 'done' } : b));
       save();
     },
+    async rateProvider(providerId, customerId, customerName, stars, comment) {
+      const rid = directReviewId(providerId, customerId);
+      if (db.reviews.some((r) => r.id === rid)) throw new Error('already reviewed');
+      db.reviews.push({ id: rid, providerId, customerId, customerName, stars, comment, createdAt: Date.now() });
+      db.providers = db.providers.map((p) => (p.uid === providerId ? { ...p, ratingSum: p.ratingSum + stars, ratingCount: p.ratingCount + 1, lastReviewId: rid } : p));
+      save();
+      await wait(null);
+    },
     async listReviews(providerId) {
       return wait(db.reviews.filter((r) => r.providerId === providerId).sort(byNewest));
     },
@@ -439,6 +447,7 @@ export function createDemoApi(): Api {
     async listListings(villageIds) {
       return wait(extra.listings.filter((l) => !villageIds || (l.active && villageIds.includes(l.villageId))).sort(byNewest));
     },
+    async getListing(lid) { return wait(extra.listings.find((l) => l.id === lid) ?? null); },
     async listMyListings(uid) { return wait(extra.listings.filter((l) => l.sellerUid === uid).sort(byNewest)); },
     async saveListing(l) {
       const lid = l.id ?? id();

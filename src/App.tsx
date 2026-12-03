@@ -12,6 +12,7 @@ import { Business } from './screens/Business';
 import { OrderForm, Orders } from './screens/Orders';
 import { DeliveryBoys, DeliveryHome, DeliveryJoin } from './screens/Delivery';
 import { CartScreen, Store } from './screens/Store';
+import { ItemPage } from './screens/Item';
 import { TrackDelivery } from './screens/Track';
 import { ComplaintForm, Complaints } from './screens/Complaints';
 import { BookingRequest, ProviderProfile, ReportProvider, Services, WorkerList } from './screens/Workers';
@@ -102,6 +103,7 @@ function Shell() {
         <Route path="/market/c/:cat" element={<Market />} />
         <Route path="/market/sell" element={<SellForm />} />
         <Route path="/market/edit/:id" element={<SellForm />} />
+        <Route path="/item/:id" element={<ItemPage />} />
         <Route path="/market/report" element={<ReportListing />} />
         <Route path="/market/my" element={<MyMarket />} />
         <Route path="/ads/new" element={<AdForm />} />

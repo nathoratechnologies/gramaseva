@@ -92,6 +92,8 @@ export interface Api {
 
   // Reviews
   addReview(booking: Booking, stars: number, comment: string, customerName: string): Promise<void>;
+  /** Review given straight from a worker's / driver's profile, without a booking (one per person). */
+  rateProvider(providerId: string, customerId: string, customerName: string, stars: number, comment: string): Promise<void>;
   listReviews(providerId: string): Promise<Review[]>;
   // Reviews of shops / sellers and delivery people after an order
   addOrderReview(r: Omit<OrderReview, 'id' | 'createdAt'>): Promise<void>;
@@ -138,6 +140,7 @@ export interface Api {
   createSeller(s: Seller): Promise<void>;
   listSellers(uids?: string[]): Promise<Seller[]>; // all sellers when uids is not given (owner)
   listListings(villageIds: string[] | null): Promise<Listing[]>; // null = every panchayat (owner)
+  getListing(id: string): Promise<Listing | null>;
   listMyListings(uid: string): Promise<Listing[]>;
   saveListing(l: Omit<Listing, 'id'> & { id?: string }): Promise<void>;
   deleteListing(id: string): Promise<void>;

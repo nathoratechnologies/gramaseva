@@ -1,21 +1,21 @@
 import { OrderButton } from './Orders';
-import { ReviewList } from './Reviews';
+import { PageReviews } from './Reviews';
 import { statAvg } from '../types';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, Flag, MapPin } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
 import { Avatar, CallButton, CallWhatsApp, CatIcon, Empty, LoadError, Loading, Screen, StarRow } from '../components/ui';
-import { ALL_JOBS, canonJob, jobLabel, mapsLink, CAT_LABEL, CAT_WORKER, SLOTS, jobName, isFree, km, prettyDate, rateText, rating, timeAgo, todayISO } from '../lib/util';
+import { ALL_JOBS, canonJob, jobLabel, mapsLink, CAT_LABEL, CAT_WORKER, SLOTS, jobName, isFree, km, prettyDate, rateText, rating, todayISO } from '../lib/util';
 import { panchayatName, wardLabel } from '../lib/panchayat';
 import { useAdminHere } from './Local';
 import { WORK_CATS, isShop, isVehicle, type Category, type Provider, type Village } from '../types';
 
-/** Providers of the panchayat being viewed, plus those from nearby panchayats who travel that far. */
+/** Providers of the panchayat being viewed, plus those from nearby panchayats who travel that far. Vehicles go anywhere. */
 export function withReach(list: Provider[], village: Village | null, ids: string[] = village ? [village.id] : []) {
   return list
     .map((p) => ({ p, dist: village ? km(village, p) : 0, home: ids.includes(p.villageId) }))
-    .filter(({ p, dist, home }) => !village || home || dist <= p.radiusKm)
+    .filter(({ p, dist, home }) => !village || home || isVehicle(p.category) || dist <= p.radiusKm)
     .sort((a, b) => Number(isFree(b.p)) - Number(isFree(a.p)) || a.dist - b.dist);
 }
 
@@ -148,14 +148,13 @@ export function WorkerList() {
 
 export function ProviderProfile() {
   const { uid = '' } = useParams();
-  const { api, village, L, lang, pair, toast } = useApp();
+  const { api, profile, village, L, lang, pair, toast } = useApp();
   const adminVid = useAdminHere();
   const nav = useNavigate();
   const [p, reloadP] = useLoad(() => api.getProvider(uid), [uid]);
   const [confirmBlock, setConfirmBlock] = useState(false);
-  const [reviews] = useLoad(() => api.listReviews(uid), [uid]);
-  // Shops / sellers are rated by their customers after an order.
-  const [shopStat] = useLoad(() => api.getRatingStats('shop', [uid]).then((s) => s[uid] ?? { sum: 0, count: 0 }).catch(() => ({ sum: 0, count: 0 })), [uid]);
+  // Shops / sellers have their own running total.
+  const [shopStat, reloadStat] = useLoad(() => api.getRatingStats('shop', [uid]).then((s) => s[uid] ?? { sum: 0, count: 0 }).catch(() => ({ sum: 0, count: 0 })), [uid]);
   if (p === undefined) return <Screen title=""><Loading /></Screen>;
   if (p === null) return <Screen title=""><Empty text={L('ഈ ആളെ കണ്ടെത്താനായില്ല.', 'This person was not found.')} /></Screen>;
   const free = isFree(p);
@@ -189,18 +188,7 @@ export function ProviderProfile() {
       {isShop(p.category) && <a className="btn block outline" href={mapsLink(`${p.shopName ?? ''} ${p.address ?? ''}, ${village ? (village.nameEn || village.name) : ''}, Kerala`)} target="_blank" rel="noreferrer"><MapPin size={18} /> {L('Google Maps-ൽ കാണുക', 'View on Google Maps')}</a>}
       {p.vehicleNo && <div className="card"><span className="muted">{L('വാഹന നമ്പർ', 'Vehicle no.')}</span><b className="grow" style={{ textAlign: 'right' }}>{p.vehicleNo}</b></div>}
       {p.about && <p style={{ fontSize: 16 }}>{p.about}</p>}
-      {isShop(p.category) && !p.imported && (<>
-        <p className="section">{L('ഉപഭോക്താക്കളുടെ റിവ്യൂകൾ', 'Customer reviews')}</p>
-        <ReviewList kind="shop" uid={p.uid} />
-        <p className="muted small">{L('ഈ കടയിൽ നിന്ന് ഓർഡർ ചെയ്ത് കഴിഞ്ഞാൽ "ഓർഡറുകൾ → ഞാൻ അയച്ചത്" എന്നതിൽ റിവ്യൂ നൽകാം.', 'After an order from this shop, you can review it in Orders → Sent.')}</p>
-      </>)}
-      {reviews && reviews.length > 0 && <p className="section">{L('അഭിപ്രായങ്ങൾ', 'Reviews')}</p>}
-      {reviews?.slice(0, 5).map((r) => (
-        <div key={r.id} className="card col" style={{ gap: 4 }}>
-          <span className="row"><b>{'★'.repeat(r.stars)}<span style={{ color: 'var(--line-strong)' }}>{'★'.repeat(5 - r.stars)}</span></b><b>{r.customerName}</b><span className="muted small">{timeAgo(r.createdAt, lang)}</span></span>
-          {r.comment && <span className="muted">{r.comment}</span>}
-        </div>
-      ))}
+      <PageReviews kind={isShop(p.category) ? 'shop' : 'work'} id={p.uid} name={p.shopName || p.name} own={p.uid === profile?.uid} onDone={() => { reloadP(); reloadStat(); }} />
       {adminVid === p.villageId && (
         <button className="btn block danger" onClick={async () => {
           if (!confirmBlock) { setConfirmBlock(true); return; }
