@@ -216,15 +216,67 @@ export function Drivers() {
   );
 }
 
-/** Rough minutes and road km from the driver to where they are heading now (pick-up, or the drop once the trip started). */
-export function rideEta(b: Booking, now = Date.now()) {
+/** Is the ride about now? (From an hour before its time, for 6 hours.) Only then is the driver's position shared. */
+export function rideIsNow(b: Booking, now = Date.now()) {
+  const at = /^\d{1,2}:\d{2}$/.test(b.slot) ? new Date(`${b.date}T${b.slot.padStart(5, '0')}`).getTime() : Math.max(b.createdAt, new Date(`${b.date}T00:00`).getTime());
+  return now > at - 3600_000 && now < at + 6 * 3600_000;
+}
+
+/**
+ * Rough minutes and road km from the driver to where they are heading now (pick-up, or the drop once the trip started).
+ * me: the passenger's own position, for a pick-up that was typed without a pin.
+ */
+export function rideEta(b: Booking, me: LL | null = null, now = Date.now()) {
   const car = latLng(b.liveLat, b.liveLng);
   if (!car || !b.liveAt) return null;
-  const goal = b.startedAt ? latLng(b.toLat, b.toLng) : latLng(b.fromLat, b.fromLng);
+  const goal = b.startedAt ? latLng(b.toLat, b.toLng) : latLng(b.fromLat, b.fromLng) ?? me;
   const stale = now - b.liveAt > STALE_MS;
   if (!goal) return { min: null, roadKm: null, stale };
   const rk = roadKm(car, goal);
   return { min: Math.max(1, Math.ceil((rk / SPEED_KMH) * 60)), roadKm: rk, stale };
+}
+
+/** One line on where an accepted ride is now. */
+function rideLine(b: Booking, eta: ReturnType<typeof rideEta>, L: (ml: string, en: string) => string) {
+  if (!eta) return L(`${b.providerName}-ന്റെ location ഇതുവരെ കിട്ടിയില്ല. വാഹനം പുറപ്പെടുമ്പോൾ ഇവിടെ കാണാം.`, `No location from ${b.providerName} yet. You will see the vehicle here once they set off.`);
+  if (b.startedAt) return eta.min != null ? L(`യാത്രയിൽ · ഏകദേശം ${eta.min} മിനിറ്റിൽ എത്തും (${eta.roadKm} km)`, `On the trip · reaching in about ${eta.min} min (${eta.roadKm} km)`) : L('യാത്രയിൽ', 'On the trip');
+  if (eta.min == null) return L('വാഹനം വരുന്നു', 'The vehicle is on the way');
+  return eta.roadKm! <= 0.15 && !eta.stale ? L('വാഹനം എത്തി!', 'Your vehicle is here!')
+    : L(`വാഹനം ഏകദേശം ${eta.min} മിനിറ്റിൽ എത്തും (${eta.roadKm} km അകലെ)`, `Vehicle arriving in about ${eta.min} min (${eta.roadKm} km away)`);
+}
+
+/** Home card while a ride I booked is on its way: minutes left, live. */
+export function LiveRideCard() {
+  const { api, profile, L } = useApp();
+  const [list, setList] = useState<Booking[]>([]);
+  const uid = profile?.uid;
+  useEffect(() => (uid ? api.watchOpenBookings('customerId', uid, setList) : undefined), [api, uid]);
+  const b = list.find((x) => x.type === 'ride' && x.status === 'accepted' && rideIsNow(x));
+  if (!b) return null;
+  return (
+    <Link to={`/booking/${b.id}`} className="livecard">
+      <span className="row nowrap" style={{ gap: 8 }}>
+        <span className="pulse" aria-hidden />
+        <b className="grow" style={{ fontSize: 15 }}>{VEH_EMOJI[b.category as VehicleCategory] ?? '🚗'} {b.providerName}</b>
+        <b className="small" style={{ color: 'var(--green)' }}>Live ›</b>
+      </span>
+      <span className="muted small">{rideLine(b, rideEta(b), L)}</span>
+    </Link>
+  );
+}
+
+/** The driver's own map, so they needn't leave the app to see where to go. */
+export function DriverMap({ b, at }: { b: Booking; at: LL | null }) {
+  const car = VEH_EMOJI[b.category as VehicleCategory] ?? '🚗';
+  const points = useMemo<MapPoint[]>(() => {
+    const p: MapPoint[] = [];
+    if (b.fromLat != null && b.fromLng != null) p.push({ lat: b.fromLat, lng: b.fromLng, kind: 'from', label: b.from, goal: !b.startedAt });
+    if (b.toLat != null && b.toLng != null) p.push({ lat: b.toLat, lng: b.toLng, kind: 'to', label: b.to, goal: !!b.startedAt });
+    if (at) p.push({ ...at, kind: 'bike', emoji: car });
+    return p;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [b, at?.lat, at?.lng, car]);
+  return points.length ? <LiveMap points={points} height={240} /> : null;
 }
 
 /** Customer's view of a ride: pick-up, drop and the moving vehicle on a map (like taxi apps). */
@@ -234,30 +286,40 @@ export function RideLive({ b }: { b: Booking }) {
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 15000); return () => clearInterval(t); }, []); // refresh "x sec ago"
   const live = b.status === 'accepted';
   const car = VEH_EMOJI[b.category as VehicleCategory] ?? '🚗';
+  // The pick-up was typed without a pin: measure from where the passenger is.
+  const [me, setMe] = useState<LL | null>(null);
+  const needMe = live && !b.startedAt && b.fromLat == null;
+  useEffect(() => { if (needMe) getPosition().then(setMe).catch(() => undefined); }, [needMe]);
+  // Name of the place the vehicle is passing (asked again only after it moved a little).
+  const [passing, setPassing] = useState('');
+  const asked = useRef<LL & { t: number }>({ lat: 0, lng: 0, t: 0 });
+  useEffect(() => {
+    const at = live ? latLng(b.liveLat, b.liveLng) : null;
+    if (!at || Date.now() - asked.current.t < 20000 || km(at, asked.current) < 0.2) return;
+    asked.current = { ...at, t: Date.now() };
+    void placeName(at.lat, at.lng, lang).then((n) => { if (n) setPassing(n); });
+  }, [live, b.liveLat, b.liveLng, lang]);
   const points = useMemo<MapPoint[]>(() => {
     const p: MapPoint[] = [];
     if (b.fromLat != null && b.fromLng != null) p.push({ lat: b.fromLat, lng: b.fromLng, kind: 'from', label: b.from, goal: !b.startedAt });
+    else if (needMe && me) p.push({ ...me, kind: 'from', label: L('നിങ്ങൾ', 'You'), goal: true });
     if (b.toLat != null && b.toLng != null) p.push({ lat: b.toLat, lng: b.toLng, kind: 'to', label: b.to, goal: !!b.startedAt });
     if (live && b.liveLat != null && b.liveLng != null) p.push({ lat: b.liveLat, lng: b.liveLng, kind: 'bike', emoji: car, label: b.providerName });
     return p;
-  }, [b, live, car]);
-  if (!points.length) return null;
-  const eta = live ? rideEta(b) : null;
-  let line = '';
-  if (live) {
-    if (!eta) line = L(`${b.providerName}-ന്റെ location ഇതുവരെ കിട്ടിയില്ല. വാഹനം പുറപ്പെടുമ്പോൾ ഇവിടെ കാണാം.`, `No location from ${b.providerName} yet. You will see the vehicle here once they set off.`);
-    else if (b.startedAt) line = eta.min != null ? L(`യാത്രയിൽ · ഏകദേശം ${eta.min} മിനിറ്റിൽ എത്തും (${eta.roadKm} km)`, `On the trip · reaching in about ${eta.min} min (${eta.roadKm} km)`) : L('യാത്രയിൽ', 'On the trip');
-    else line = eta.min != null ? L(`വാഹനം ഏകദേശം ${eta.min} മിനിറ്റിൽ എത്തും (${eta.roadKm} km അകലെ)`, `Vehicle arriving in about ${eta.min} min (${eta.roadKm} km away)`) : L('വാഹനം വരുന്നു', 'The vehicle is on the way');
-  }
+  }, [b, live, car, needMe, me, L]);
+  if (!points.length && !live) return null;
+  const eta = live ? rideEta(b, me) : null;
+  const line = live ? rideLine(b, eta, L) : '';
   return (
     <div className="stack" style={{ gap: 8 }}>
       {line && (
         <div className={'notice' + (eta?.stale ? ' warn' : '')} style={{ display: 'block' }}>
           <b>{car} {line}</b>
+          {passing && !eta?.stale && <div className="small">{L('ഇപ്പോൾ', 'Now at')}: {passing}</div>}
           {eta?.stale && b.liveAt && <div className="small">{L(`അവസാന location ${timeAgo(b.liveAt, lang)} കിട്ടിയതാണ്. ഡ്രൈവറെ വിളിച്ച് ചോദിക്കുക.`, `Last location was ${timeAgo(b.liveAt, lang)}. Give the driver a call.`)}</div>}
         </div>
       )}
-      <LiveMap points={points} height={320} />
+      {points.length > 0 && <LiveMap points={points} height={320} />}
       {live && b.liveAt && !eta?.stale && <p className="muted small center" style={{ margin: 0 }}>📍 {L(`Live · ${timeAgo(b.liveAt, lang)} update ചെയ്തു`, `Live · updated ${timeAgo(b.liveAt, lang)}`)}</p>}
     </div>
   );

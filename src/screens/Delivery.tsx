@@ -77,7 +77,7 @@ export function DeliveryJoin() {
  */
 export function useShareLocation(ids: string[], kind: 'delivery' | 'ride' = 'delivery') {
   const { api } = useApp();
-  const [state, setState] = useState<{ at?: number; error?: 'denied' | 'gps' | 'send' }>({});
+  const [state, setState] = useState<{ at?: number; lat?: number; lng?: number; error?: 'denied' | 'gps' | 'send' }>({});
   const key = ids.join(',');
   useEffect(() => {
     if (!ids.length || !navigator.geolocation) return;
@@ -89,7 +89,7 @@ export function useShareLocation(ids: string[], kind: 'delivery' | 'ride' = 'del
     const send = (lat: number, lng: number) => {
       last = { t: Date.now(), lat, lng };
       Promise.all(ids.map((id) => (kind === 'ride' ? api.trackRide(id, { lat, lng }) : api.trackLocation(id, { lat, lng }))))
-        .then(() => setState({ at: Date.now() }))
+        .then(() => setState({ at: Date.now(), lat, lng }))
         .catch((e) => { console.error(e); setState((s) => ({ ...s, error: 'send' })); });
     };
     const w = navigator.geolocation.watchPosition((p) => {
@@ -102,7 +102,11 @@ export function useShareLocation(ids: string[], kind: 'delivery' | 'ride' = 'del
     // Standing still (at the shop / gate): still say "I'm here" every minute so the map doesn't look stale.
     const beat = window.setInterval(() => { if (last.t && Date.now() - last.t > 60000) send(last.lat, last.lng); }, 20000);
     void wake();
-    const onVis = () => { if (document.visibilityState === 'visible') void wake(); };
+    const onVis = () => {
+      if (document.visibilityState !== 'visible') return;
+      void wake();
+      last.t = 0; // back from Google Maps or a call: send the new position at once
+    };
     document.addEventListener('visibilitychange', onVis);
     return () => {
       navigator.geolocation.clearWatch(w); window.clearInterval(beat);

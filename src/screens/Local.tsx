@@ -3,6 +3,7 @@ import { useMemo, useState, type ComponentType } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Store, MapPin, MessageSquareWarning, Bus, Check, Droplet, HeartPulse, Hospital, Landmark, Plus, School, Ship, Trash2, TrainFront, type LucideProps } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
+import { NearbyPlaces, TransitSearch } from '../components/Nearby';
 import { CallButton, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { panchayatName, sortedWards, wardLabel } from '../lib/panchayat';
 import { tr, mapsLink, prettyPhone } from '../lib/util';
@@ -135,7 +136,7 @@ export function DirectoryList() {
       {err && <LoadError retry={reload} />}
       {!list && !err && <Loading />}
       {rows.map((c) => <Card key={c.id} c={c} />)}
-      {list && rows.length === 0 && (
+      {list && rows.length === 0 && (k === 'asha' || adminVid) && (
         <Empty icon={<Ic Icon={meta.Icon} color={meta.color} bg={meta.bg} size={26} />}
           text={adminVid ? L('ഇതുവരെ ഒന്നും ചേർത്തിട്ടില്ല. മുകളിലെ + അമർത്തി ചേർക്കുക.', 'Nothing added yet. Tap + above to add.')
             : L('ഇതുവരെ ചേർത്തിട്ടില്ല. വാർഡ് മെമ്പർ / admin ചേർക്കും.', 'Not added yet. Your ward member / admin will add them.')} />
@@ -147,6 +148,7 @@ export function DirectoryList() {
         </>
       )}
       {adminVid && <button className="btn block" onClick={() => nav(`/directory/${k}/new`)}><Plus size={20} /> {L(`${meta.one[0]} ചേർക്കുക`, `Add ${meta.one[1].toLowerCase()}`)}</button>}
+      {k !== 'asha' && <NearbyPlaces key={k} kind={k} skip={(list ?? []).flatMap((c) => [c.name, c.en?.name ?? ''])} />}
       {k === 'asha' && !adminVid && profile && (
         mine ? (
           <div className={'notice' + (mine.status === 'pending' ? ' warn' : '')}>
@@ -284,6 +286,7 @@ export function Timings() {
         ))}
       </div>
       {village && <p className="muted small">{panchayatName(village, lang)} · <Link className="link" to="/panchayats">{L('മാറ്റുക', 'Change')}</Link></p>}
+      {mode !== 'boat' && <TransitSearch />}
       {stops.length > 1 && (
         <select className="input" aria-label={L('സ്റ്റോപ്പ്', 'Stop')} value={stop} onChange={(e) => setStop(e.target.value)}>
           <option value="">{L('എല്ലാ സ്റ്റോപ്പുകളും', 'All stops')}</option>
@@ -321,6 +324,7 @@ export function Timings() {
       {canAdd && <button className="btn block" onClick={() => nav(`/timings/new?mode=${mode}`)}><Plus size={20} /> {L(`${m.label[0]} സമയം ചേർക്കുക`, `Add ${m.label[1].toLowerCase()} time`)}</button>}
       {!canAdd && mode !== 'bus' && <p className="muted small center">{L('ട്രെയിൻ, ബോട്ട് സമയങ്ങൾ വാർഡ് മെമ്പർ / admin ആണ് ചേർക്കുന്നത്.', 'Train and boat times are added by your ward member / admin.')}</p>}
       <p className="muted small center">{L('സമയം മാറാം. യാത്രയ്ക്ക് മുമ്പ് ഉറപ്പാക്കുക.', 'Times can change. Please confirm before you travel.')}</p>
+      <NearbyPlaces key={mode} kind={mode} />
     </Screen>
   );
 }

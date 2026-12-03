@@ -89,6 +89,8 @@ export interface Api {
   trackRide(id: string, at: { lat: number; lng: number }): Promise<void>;
   /** Live updates of one booking (customer and driver). Returns stop(). */
   watchBooking(id: string, cb: (b: Booking | null) => void): () => void;
+  /** Live list of one person's requested and accepted bookings. Returns stop(). */
+  watchOpenBookings(by: 'customerId' | 'providerId', uid: string, cb: (list: Booking[]) => void): () => void;
 
   // Reviews
   addReview(booking: Booking, stars: number, comment: string, customerName: string): Promise<void>;

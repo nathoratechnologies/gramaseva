@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Clock, Navigation, Pencil, ShieldCheck, X } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
 import { Avatar, CallButton, Empty, Loading, Screen } from '../components/ui';
-import { ALL_JOBS, CAT_LABEL, canonJob, isFree, rating, timeAgo, todayISO } from '../lib/util';
+import { ALL_JOBS, CAT_LABEL, canonJob, isFree, rating, timeAgo } from '../lib/util';
 import { WORK_CATS, VEHICLE_CATS, SHOP_CATS, isVehicle, isShop, type Category, type Provider } from '../types';
 import { statusBadge, whenText } from './Bookings';
-import { useShareLocation } from './Delivery';
-import { directions, latLng } from './Ride';
+import { useDriverLive } from '../components/DriverLive';
+import { DriverMap, directions, latLng } from './Ride';
 
 const DAY = 24 * 3600_000;
 
@@ -15,9 +15,11 @@ export function ProviderDashboard() {
   const { api, provider, refresh, L, lang, pair, toast } = useApp();
   const [list, reload] = useLoad(() => (provider ? api.listProviderBookings(provider.uid) : Promise.resolve([])), [provider?.uid]);
   const [busy, setBusy] = useState(false);
-  // Rides for today that I accepted: send my phone's position so the customer can follow the vehicle.
-  const liveRides = (list ?? []).filter((b) => b.type === 'ride' && b.status === 'accepted' && b.date <= todayISO()).map((b) => b.id);
-  const share = useShareLocation(liveRides, 'ride');
+  // New requests and cancellations show by themselves; rides about now share my phone's position (see DriverLive).
+  const { open, rides: liveRides, share } = useDriverLive();
+  const changes = open.map((b) => b.id + b.status + (b.startedAt ?? '')).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { reload(); }, [changes]);
   if (!provider) {
     return (
       <Screen title={L('എന്റെ പണി', 'My work')}>
@@ -110,7 +112,7 @@ export function ProviderDashboard() {
             : share.error === 'gps'
               ? <b>{L('GPS കിട്ടുന്നില്ല. Phone-ലെ location ഓൺ ആക്കുക.', "Can't get GPS. Turn on location on your phone.")}</b>
               : <><b>📍 {L('Live location അയയ്ക്കുന്നു', 'Sharing live location')}</b>{share.at ? <span className="small"> · {timeAgo(share.at, lang)}</span> : null}</>}
-          <div className="small">{L('യാത്ര കഴിയുന്നത് വരെ ഈ screen തുറന്ന് വെക്കുക. App അടച്ചാൽ location പോകില്ല.', 'Keep this screen open until the trip is over. Location stops if the app is closed.')}</div>
+          <div className="small">{L('യാത്ര കഴിയുന്നത് വരെ ഈ app തുറന്ന് വെക്കുക. Google Maps-ലേക്ക് പോയാലോ app അടച്ചാലോ location നിൽക്കും; തിരിച്ചു വരുമ്പോൾ തുടരും.', 'Keep this app open until the trip is over. Location pauses if you switch to Google Maps or close the app, and continues when you come back.')}</div>
         </div>
       )}
       {accepted.map((b) => {
@@ -131,6 +133,7 @@ export function ProviderDashboard() {
               <span className="small"><span className="dot" /> {b.from}</span>
               <span className="small"><span className="dot red" /> {b.to}</span>
               {b.startedAt && <span className="badge" style={{ alignSelf: 'flex-start' }}>{L('യാത്രയിൽ', 'On the trip')}</span>}
+              {liveRides.includes(b.id) && <DriverMap b={b} at={latLng(share.lat, share.lng)} />}
               {next && (
                 <a className="btn sm outline" href={directions(next)} target="_blank" rel="noreferrer">
                   <Navigation size={16} aria-hidden /> {b.startedAt ? L('ഇറങ്ങുന്ന സ്ഥലത്തേക്ക് വഴി', 'Directions to drop') : L('കയറുന്ന സ്ഥലത്തേക്ക് വഴി', 'Directions to pick-up')}

@@ -338,6 +338,11 @@ export function createFirebaseApi(): Api {
     async trackRide(id, at) {
       await updateDoc(doc(db, 'bookings', id), { liveLat: at.lat, liveLng: at.lng, liveAt: Date.now() });
     },
+    watchOpenBookings(by, uid, cb) {
+      return onSnapshot(query(collection(db, 'bookings'), where(by, '==', uid), where('status', 'in', ['requested', 'accepted'])),
+        (s) => cb(s.docs.map((x) => ({ ...(x.data() as object), id: x.id }) as Booking).sort(byNewest)),
+        (e) => console.error(e));
+    },
     watchBooking(id, cb) {
       return onSnapshot(doc(db, 'bookings', id),
         (s) => cb(s.exists() ? ({ ...(s.data() as object), id: s.id } as Booking) : null),

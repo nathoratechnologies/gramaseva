@@ -283,6 +283,17 @@ export function createDemoApi(): Api {
       db.bookings = db.bookings.map((b) => (b.id === bid ? { ...b, liveLat: at.lat, liveLng: at.lng, liveAt: Date.now() } : b));
       save();
     },
+    watchOpenBookings(by, uid, cb) {
+      let last = '';
+      const send = () => {
+        const list = db.bookings.filter((b) => b[by] === uid && (b.status === 'requested' || b.status === 'accepted')).sort(byNewest);
+        const now = JSON.stringify(list);
+        if (now !== last) { last = now; cb(structuredClone(list)); }
+      };
+      send();
+      const t = setInterval(send, 3000);
+      return () => clearInterval(t);
+    },
     watchBooking(bid, cb) {
       const send = () => {
         // Demo: a sample driver drives to the pick-up point, "picks up", then drives to the drop point.

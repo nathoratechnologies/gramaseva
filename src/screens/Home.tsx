@@ -10,6 +10,7 @@ import { CartBar, ProductCard, loadProducts, useCartAdd } from './Store';
 import { useApp, useLoad } from '../lib/app';
 import { BottomNav, Hills, NEWS_ICON, Screen } from '../components/ui';
 import { LiveOrderCard } from './Track';
+import { LiveRideCard } from './Ride';
 import { CAT_LABEL, isFree, timeAgo } from '../lib/util';
 import { WORK_CATS, VEHICLE_CATS, SHOP_CATS, boyActive, isShop, type Category } from '../types';
 
@@ -76,6 +77,7 @@ export function Home() {
           </div>
         )}
 
+        <LiveRideCard />
         <LiveOrderCard />
         <div className="qgrid">
           {QUICK.map((t) => (
