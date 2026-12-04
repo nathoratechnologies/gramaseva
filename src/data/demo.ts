@@ -164,6 +164,14 @@ export function createDemoApi(): Api {
     async listCoordinators(villageId) {
       return wait(db.users.filter((u) => u.role === 'coordinator' && (!villageId || u.coordinatorOf === villageId)));
     },
+    async setBlocked(me, uid, name) {
+      db.users = db.users.map((u) => {
+        if (u.uid !== me) return u;
+        const { [uid]: _old, ...rest } = u.blocked ?? {}; void _old;
+        return { ...u, blocked: name === null ? rest : { ...rest, [uid]: name } };
+      });
+      save();
+    },
     async setRole(uid, role, coordinatorOf, position) {
       db.users = db.users.map((u) => (u.uid === uid ? { ...u, role, coordinatorOf, ...(position !== undefined ? { position } : {}) } : u));
       save();

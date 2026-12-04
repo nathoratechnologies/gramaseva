@@ -8,7 +8,7 @@ import {
 } from 'firebase/auth';
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where,
-  getDocs, getCountFromServer, writeBatch, onSnapshot, increment, deleteField, documentId, arrayUnion, type QueryConstraint,
+  getDocs, getCountFromServer, writeBatch, onSnapshot, increment, deleteField, documentId, arrayUnion, FieldPath, type QueryConstraint,
 } from 'firebase/firestore';
 import type { Api } from './api';
 import { byNewest } from './api';
@@ -158,6 +158,9 @@ export function createFirebaseApi(): Api {
     },
     async saveProfile(p) {
       await setDoc(doc(db, 'users', p.uid), p);
+    },
+    async setBlocked(me, uid, name) {
+      await updateDoc(doc(db, 'users', me), new FieldPath('blocked', uid), name ?? deleteField());
     },
     async deleteMyData(uid) {
       // Firebase only deletes a login within 5 minutes of signing in. Check first, so nothing is left half deleted.

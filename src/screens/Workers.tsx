@@ -8,6 +8,7 @@ import { useApp, useLoad } from '../lib/app';
 import { Avatar, CallButton, CallWhatsApp, CatIcon, Empty, LoadError, Loading, Screen, StarRow } from '../components/ui';
 import { ALL_JOBS, canonJob, jobLabel, mapsLink, CAT_LABEL, CAT_WORKER, SLOTS, jobName, bookingContact, hasPoint, isFree, km, prettyDate, rateText, rating, todayISO } from '../lib/util';
 import { panchayatName, wardLabel } from '../lib/panchayat';
+import { BlockButton } from '../components/Block';
 import { useAdminHere } from './Local';
 import { WORK_CATS, isShop, isVehicle, type Category, type Provider, type Village } from '../types';
 
@@ -205,6 +206,7 @@ export function ProviderProfile() {
       {!isShop(p.category) && !p.imported && <button className="btn block outline" onClick={() => nav(isVehicle(p.category) ? `/ride?v=${p.category}&p=${p.uid}` : `/book/${p.uid}`)}>
         {L('ബുക്ക് ചെയ്യുക', 'Book')}
       </button>}
+      <BlockButton big uid={p.uid} name={p.shopName || p.name} />
     </Screen>
   );
 }

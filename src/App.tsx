@@ -9,6 +9,7 @@ import { Emergency, Home } from './screens/Home';
 import { NewsDetail, NewsList, SuggestNews } from './screens/News';
 import { MoreWorks } from './screens/Workers';
 import { Shops } from './screens/Shops';
+import { BlockedPeople } from './components/Block';
 import { AdForm, Market, MyMarket, Pay, ReportListing, SellForm } from './screens/Market';
 import { Business } from './screens/Business';
 import { OrderForm, Orders } from './screens/Orders';
@@ -90,6 +91,7 @@ function Shell() {
         <Route path="/services/:cat" element={<WorkerList />} />
         <Route path="/provider/:uid" element={<ProviderProfile />} />
         <Route path="/book/:uid" element={<BookingRequest />} />
+        <Route path="/profile/blocked" element={<BlockedPeople />} />
         <Route path="/report/:uid" element={<ReportProvider />} />
         <Route path="/ride" element={<Ride />} />
         <Route path="/ride/drivers" element={<Drivers />} />

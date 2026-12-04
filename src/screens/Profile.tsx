@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ClipboardList, Newspaper, Truck, Briefcase, ShoppingBasket, Bell, ChevronRight, HardHat, Languages, LayoutDashboard, LifeBuoy, Lock, LogOut, MapPin, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { Ban, ClipboardList, Newspaper, Truck, Briefcase, ShoppingBasket, Bell, ChevronRight, HardHat, Languages, LayoutDashboard, LifeBuoy, Lock, LogOut, MapPin, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { panchayatName, sortedWards, wardLabel } from '../lib/panchayat';
 import { useApp, useLoad } from '../lib/app';
 import { Avatar, Screen } from '../components/ui';
@@ -62,6 +62,7 @@ export function Profile() {
       <Row to="/market/my" icon={<ShoppingBasket size={20} />} label={L('എന്റെ വിൽപ്പനയും പരസ്യവും', 'My items & ads')} />
       {isOwner(profile, authUser) && <Row to="/business" icon={<Briefcase size={20} />} label={L('Business panel (payments, പരസ്യം)', 'Business panel (payments, ads)')} />}
       <Row to="/profile/privacy" icon={<Lock size={20} />} label={L('Privacy & സമ്മതം', 'Privacy & consent')} />
+      <Row to="/profile/blocked" icon={<Ban size={20} />} label={L('Block ചെയ്തവർ', 'Blocked people')} value={String(Object.keys(profile.blocked ?? {}).length || '')} />
       <Row to="/profile/privacy" icon={<Bell size={20} />} label="Notifications" value={profile.consent?.notify ? L('ഓൺ', 'On') : L('ഓഫ്', 'Off')} />
       <Row to="/emergency" icon={<LifeBuoy size={20} />} label={L('അടിയന്തര നമ്പറുകൾ', 'Emergency numbers')} />
       {!isAdmin && <Row to="/profile/request-admin" icon={<ShieldCheck size={20} />} label={L('Admin / വാർഡ് മെമ്പർ ആകാൻ അപേക്ഷിക്കുക', 'Apply to be an admin / ward member')} />}

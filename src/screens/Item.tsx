@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { useApp, useLoad } from '../lib/app';
 import { CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
+import { BlockButton } from '../components/Block';
 import { StatStars } from '../components/near';
 import { ITEM_LABEL, priceText } from './Market';
 import { OrderButton } from './Orders';
@@ -30,6 +31,7 @@ export function ItemPage() {
       </div>
       {!own && <CallWhatsApp phone={l.phone} text={L(`നമസ്കാരം, ഗ്രാമസേവയിൽ "${l.title}" കണ്ടു.`, `Hello, I saw "${l.title}" on Gramaseva.`)} />}
       {l.kind !== 'buy' && l.inStock !== false && <OrderButton to={l.sellerUid} kind="listing" listingId={l.id} />}
+      <BlockButton big uid={l.sellerUid} name={l.shopName || l.sellerName} />
       <PageReviews kind="item" id={l.id} name={l.title} own={own} onDone={reloadStat} />
     </Screen>
   );

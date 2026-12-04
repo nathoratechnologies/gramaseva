@@ -7,6 +7,7 @@ import { sortedWards, wardLabel } from '../lib/panchayat';
 import { compressImage, prettyDate, telHref, timeAgo } from '../lib/util';
 import { isPlayApp } from '../lib/store';
 import { getPosition } from '../lib/geo';
+import { BlockButton } from '../components/Block';
 import { OrderButton } from './Orders';
 import { NearTag, PinOnlyChip, StatStars, useNear } from '../components/near';
 import { nearFirst } from '../lib/pincode';
@@ -106,6 +107,7 @@ export function Market() {
           {l.kind !== 'buy' && <p className="small" style={{ float: 'left', marginTop: 8 }}><Link to={`/item/${l.id}`} className="link">★ {L('റിവ്യൂ', 'Reviews')}</Link></p>}
           {l.sellerUid !== profile?.uid && <p className="small" style={{ textAlign: 'right', marginTop: 8 }}>
             <Link to="/market/report" className="muted" state={{ id: l.id, title: l.title, sellerUid: l.sellerUid, sellerName: l.sellerName, villageId: l.villageId }}>⚑ {L('പരാതി നൽകുക', 'Report')}</Link>
+            {' · '}<BlockButton uid={l.sellerUid} name={l.shopName || l.sellerName} onDone={reload} />
           </p>}
         </div>
       ))}

@@ -78,6 +78,8 @@ export interface UserProfile {
   pinLng?: number;
   /** Post office / place name of the PIN code. */
   pinPlace?: string;
+  /** People this user blocked: uid → name. */
+  blocked?: Record<string, string>;
   createdAt: number;
 }
 

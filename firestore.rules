@@ -23,6 +23,11 @@ service cloud.firestore {
     function isCoordOf(villageId) {
       return hasProfile() && me().role == 'coordinator' && me().get('coordinatorOf', null) == villageId;
     }
+    // The other person blocked me (Profile → Blocked people): no new bookings, orders or messages to them.
+    function blockedBy(uid) {
+      let them = /databases/$(database)/documents/users/$(uid);
+      return exists(them) && request.auth.uid in get(them).data.get('blocked', {});
+    }
     function isAdminOf(villageId) { return isSuper() || isCoordOf(villageId); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // The app owner (business login) sees and approves payments, ads and sellers. Keep in step with src/lib/owner.ts.
@@ -255,6 +260,7 @@ service cloud.firestore {
         && request.resource.data.customerId == request.auth.uid
         // Nobody books (and then rates) their own provider profile.
         && request.resource.data.providerId != request.auth.uid
+        && !blockedBy(request.resource.data.providerId)
         && request.resource.data.status == 'requested'
         && request.resource.data.rated == false;
       allow update: if signedIn() && (
@@ -425,11 +431,13 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
       allow create: if hasProfile() && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid != request.auth.uid
+        && !blockedBy(request.resource.data.toUid)
         && request.resource.data.status == 'new' && request.resource.data.replies.size() == 0
         && request.resource.data.items is string && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 300
         && request.resource.data.freq in ['once', 'daily', 'weekly', 'monthly'];
       allow update: if signedIn() && changed().hasOnly(['status', 'replies', 'updatedAt'])
         && request.resource.data.replies.size() <= resource.data.replies.size() + 1
+        && (!changed().hasAny(['replies']) || !blockedBy(resource.data.fromUid == request.auth.uid ? resource.data.toUid : resource.data.fromUid))
         && (
           (resource.data.toUid == request.auth.uid && request.resource.data.status in ['new', 'replied', 'accepted', 'declined', 'done'])
           || (resource.data.fromUid == request.auth.uid && request.resource.data.status in [resource.data.status, 'cancelled'])

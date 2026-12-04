@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarClock, MapPin, MessageCircle, Phone, ShoppingCart, Truck } from 'lucide-react';
+import { BlockButton } from '../components/Block';
 import { useApp, useLoad } from '../lib/app';
 import { Empty, LoadError, Loading, Screen } from '../components/ui';
 import { prettyPhone, telHref, timeAgo, waHref } from '../lib/util';
@@ -192,6 +193,7 @@ function EnquiryCard({ e, mine, d, given, onChange }: { e: Enquiry; mine: boolea
         <span className={e.freq === 'once' ? 'badge grey' : 'badge'}><CalendarClock size={12} aria-hidden /> {pair(FREQ_LABEL[e.freq])}</span>
         <span className="badge grey">{e.delivery ? <><Truck size={12} aria-hidden /> {L('Delivery', 'Delivery')}</> : L('വന്ന് വാങ്ങും', 'Pick-up')}</span>
         <span className="muted">{timeAgo(e.createdAt, lang)}</span>
+        <BlockButton uid={mine ? e.fromUid : e.toUid} name={other.name} onDone={onChange} />
       </div>
       {mine && e.address && <div className="small" style={{ marginTop: 6 }}><MapPin size={12} aria-hidden /> {e.address}</div>}
       {mine && e.lat != null && <a className="link small" href={`https://www.google.com/maps/dir/?api=1&destination=${e.lat},${e.lng}`} target="_blank" rel="noreferrer">📍 {L('Map-ൽ വീട് കാണുക', 'See home on map')}</a>}

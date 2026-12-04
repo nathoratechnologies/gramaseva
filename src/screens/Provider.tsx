@@ -6,6 +6,7 @@ import { Avatar, CallButton, Empty, Loading, Screen } from '../components/ui';
 import { ALL_JOBS, CAT_LABEL, canonJob, isFree, rating, timeAgo } from '../lib/util';
 import { WORK_CATS, VEHICLE_CATS, SHOP_CATS, isVehicle, isShop, type Category, type Provider } from '../types';
 import { statusBadge, whenText } from './Bookings';
+import { BlockButton } from '../components/Block';
 import { PhotoPick } from '../components/PhotoPick';
 import { useDriverLive } from '../components/DriverLive';
 import { DriverMap, directions, latLng } from './Ride';
@@ -98,7 +99,7 @@ export function ProviderDashboard() {
       {!list && <Loading />}
       {requests.map((b) => (
         <div key={b.id} className="card col" style={{ gap: 8 }}>
-          <span className="row"><Avatar name={b.customerName} /><span className="stack grow"><b>{b.customerName}</b><span className="muted small">{whenText(b, lang)}</span></span></span>
+          <span className="row"><Avatar name={b.customerName} /><span className="stack grow"><b>{b.customerName}</b><span className="muted small">{whenText(b, lang)}</span></span><BlockButton uid={b.customerId} name={b.customerName} onDone={reload} /></span>
           <span style={{ whiteSpace: 'pre-wrap' }}>{b.type === 'ride' ? `${b.from} → ${b.to}` : b.details}</span>
           <span className="row nowrap">
             <button className="btn sm grow" onClick={() => answer(b.id, 'accepted')}><Check size={18} />{L('സ്വീകരിക്കുക', 'Accept')}</button>

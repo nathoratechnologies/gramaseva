@@ -37,6 +37,8 @@ export interface Api {
   // Users
   getProfile(uid: string): Promise<UserProfile | null>;
   saveProfile(p: UserProfile): Promise<void>;
+  /** Block another person (name = shown in my blocked list) or unblock them (null). */
+  setBlocked(me: string, uid: string, name: string | null): Promise<void>;
   deleteMyData(uid: string): Promise<void>;
   /** Every account with this phone / email. Neither is proof of who it is: anyone can sign up with someone else's number. */
   findUsers(by: 'phone' | 'email', value: string): Promise<UserProfile[]>;

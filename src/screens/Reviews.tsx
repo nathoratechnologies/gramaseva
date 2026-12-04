@@ -1,6 +1,7 @@
 // Reviews after an order: the customer rates the shop / seller and the delivery person.
 import { useState } from 'react';
 import { Star } from 'lucide-react';
+import { BlockButton } from '../components/Block';
 import { useApp, useLoad } from '../lib/app';
 import { timeAgo } from '../lib/util';
 import { directReviewId, type Delivery, type Enquiry, type OrderReviewKind } from '../types';
@@ -84,14 +85,14 @@ export function RateOrder({ e, d, given, onDone }: { e: Enquiry; d?: Delivery; g
 /** Latest reviews of a shop / seller or delivery person. */
 export function ReviewList({ kind, uid, max = 5 }: { kind: OrderReviewKind; uid: string; max?: number }) {
   const { api, lang, L } = useApp();
-  const [list] = useLoad(() => api.listOrderReviews(kind, uid), [kind, uid]);
+  const [list, reload] = useLoad(() => api.listOrderReviews(kind, uid), [kind, uid]);
   if (!list) return null;
   if (!list.length) return <p className="muted small">{L('ഇതുവരെ റിവ്യൂകൾ ഇല്ല.', 'No reviews yet.')}</p>;
   return (
     <div className="stack" style={{ gap: 6, marginTop: 6 }}>
       {list.slice(0, max).map((r) => (
         <div key={r.id} className="card col" style={{ gap: 4 }}>
-          <span className="row"><b style={{ color: '#f9a825' }}>{'★'.repeat(r.stars)}<span style={{ color: 'var(--line-strong)' }}>{'★'.repeat(5 - r.stars)}</span></b><b>{r.fromName}</b><span className="muted small">{timeAgo(r.createdAt, lang)}</span></span>
+          <span className="row"><b style={{ color: '#f9a825' }}>{'★'.repeat(r.stars)}<span style={{ color: 'var(--line-strong)' }}>{'★'.repeat(5 - r.stars)}</span></b><b>{r.fromName}</b><span className="muted small">{timeAgo(r.createdAt, lang)}</span><BlockButton uid={r.fromUid} name={r.fromName} onDone={reload} /></span>
           {r.comment && <span className="muted">{r.comment}</span>}
         </div>
       ))}
@@ -106,8 +107,8 @@ export function ReviewList({ kind, uid, max = 5 }: { kind: OrderReviewKind; uid:
 export function PageReviews({ kind, id, name, own, onDone }: { kind: 'work' | 'shop' | 'item'; id: string; name: string; own: boolean; onDone?: () => void }) {
   const { api, profile, lang, L } = useApp();
   const [list, reload] = useLoad(async () => (kind === 'work'
-    ? (await api.listReviews(id)).map((r) => ({ id: r.id, from: r.customerName, stars: r.stars, comment: r.comment, at: r.createdAt }))
-    : (await api.listOrderReviews(kind, id)).map((r) => ({ id: r.id, from: r.fromName, stars: r.stars, comment: r.comment, at: r.createdAt }))), [kind, id]);
+    ? (await api.listReviews(id)).map((r) => ({ id: r.id, uid: r.customerId, from: r.customerName, stars: r.stars, comment: r.comment, at: r.createdAt }))
+    : (await api.listOrderReviews(kind, id)).map((r) => ({ id: r.id, uid: r.fromUid, from: r.fromName, stars: r.stars, comment: r.comment, at: r.createdAt }))), [kind, id]);
   if (!list) return null;
   const direct = profile ? directReviewId(id, profile.uid) : '';
   const given = list.some((r) => r.id === (kind === 'work' ? direct : reviewId(kind, direct)));
@@ -125,7 +126,7 @@ export function PageReviews({ kind, id, name, own, onDone }: { kind: 'work' | 's
       {!list.length && <p className="muted small">{L('ഇതുവരെ റിവ്യൂകൾ ഇല്ല.', 'No reviews yet.')}</p>}
       {list.slice(0, 10).map((r) => (
         <div key={r.id} className="card col" style={{ gap: 4 }}>
-          <span className="row"><b style={{ color: '#f9a825' }}>{'★'.repeat(r.stars)}<span style={{ color: 'var(--line-strong)' }}>{'★'.repeat(5 - r.stars)}</span></b><b>{r.from}</b><span className="muted small">{timeAgo(r.at, lang)}</span></span>
+          <span className="row"><b style={{ color: '#f9a825' }}>{'★'.repeat(r.stars)}<span style={{ color: 'var(--line-strong)' }}>{'★'.repeat(5 - r.stars)}</span></b><b>{r.from}</b><span className="muted small">{timeAgo(r.at, lang)}</span><BlockButton uid={r.uid} name={r.from} onDone={reload} /></span>
           {r.comment && <span className="muted">{r.comment}</span>}
         </div>
       ))}

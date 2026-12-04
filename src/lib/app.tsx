@@ -5,6 +5,7 @@ import { withBuiltin } from '../data/builtin';
 import { districtWards, withKerala } from '../data/kerala';
 import { hasPoint, km } from './util';
 import { OWNER_EMAILS } from './owner';
+import { withBlocks, type Blocked } from './block';
 import { groupPanchayats, panchayatKey, type Panchayat } from './panchayat';
 
 interface AppState {
@@ -34,6 +35,8 @@ interface AppState {
   isHomeView: boolean;
   setView: (key: string | null) => void;
   refresh: () => Promise<void>;
+  /** Block a person (with the name to show in the list) or unblock them (null). */
+  setBlock: (uid: string, name: string | null) => Promise<void>;
   L: (ml: string, en: string) => string;
   pair: (p: [string, string]) => string;
   /** Load the ward list of this panchayat (it then appears in villages). */
@@ -53,7 +56,9 @@ const readLang = (): Lang | null => {
   }
 };
 
-export function AppProvider({ api, children }: { api: Api; children: ReactNode }) {
+export function AppProvider({ api: raw, children }: { api: Api; children: ReactNode }) {
+  const blocked = useRef<Blocked>({});
+  const api = useMemo(() => withBlocks(raw, () => blocked.current), [raw]);
   const [lang, setLangState] = useState<Lang>(readLang() ?? 'ml');
   const [authUser, setAuthUser] = useState<AppState['authUser']>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -91,6 +96,7 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
       u ? api.getProvider(u.uid).catch(() => null) : Promise.resolve(null),
     ]);
     setVillages(vs);
+    blocked.current = p?.blocked ?? {};
     // The app owner's login always works as super admin (full control).
     const owner = !!u?.email && OWNER_EMAILS.includes(u.email.toLowerCase());
     setProfile(p && owner && p.role !== 'superadmin' ? { ...p, role: 'superadmin', coordinatorOf: null } : p);
@@ -113,6 +119,16 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
   const retryLoad = useCallback(() => { void start(authUser); }, [start, authUser]);
 
   const refresh = useCallback(() => loadFor(authUser), [loadFor, authUser]);
+
+  const myUid = profile?.uid;
+  const setBlock = useCallback(async (uid: string, name: string | null) => {
+    if (!myUid) return;
+    await api.setBlocked(myUid, uid, name);
+    const { [uid]: _old, ...rest } = blocked.current; void _old;
+    const next = name === null ? rest : { ...rest, [uid]: name };
+    blocked.current = next;
+    setProfile((p) => (p ? { ...p, blocked: next } : p));
+  }, [api, myUid]);
 
   const toast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -141,11 +157,11 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
     api, lang, setLang, authUser, authReady, loadFailed, retryLoad, profile, provider, villages,
     panchayats, view, village: view?.main ?? null, viewIds: view?.ids ?? [], reachIds, homeVillage,
     isHomeView: !!view && view.key === homeKey, setView,
-    refresh, needWards,
+    refresh, setBlock, needWards,
     L: (ml, en) => (lang === 'ml' ? ml : en),
     pair: (p) => (lang === 'ml' ? p[0] : p[1]),
     toast, toastMsg,
-  }), [api, lang, setLang, authUser, authReady, loadFailed, retryLoad, profile, provider, villages, panchayats, view, reachIds, homeVillage, homeKey, setView, refresh, needWards, toast, toastMsg]);
+  }), [api, lang, setLang, authUser, authReady, loadFailed, retryLoad, profile, provider, villages, panchayats, view, reachIds, homeVillage, homeKey, setView, refresh, setBlock, needWards, toast, toastMsg]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
