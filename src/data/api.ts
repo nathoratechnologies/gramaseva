@@ -1,5 +1,5 @@
 import type {
-  RoleRequest,
+  Lang, RoleRequest,
   Booking, BookingStatus, Category, News, Provider, ProviderStatus, Report, Review, Role,
   UserProfile, Village, VillageStats, Complaint, Contact, ContactKind, Timing, BloodDonor,
   Listing, Seller, Ad, Payment, OrderReview, OrderReviewKind, RatingStat, PaySettings, Enquiry, EnquiryReply, DeliveryBoy, Delivery, StaffLogin, StaffPosition,
@@ -33,6 +33,8 @@ export interface Api {
   checkWaLogin(session: string): Promise<boolean>;
   verifyOtp(code: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Notifications of new bookings / deliveries on this phone (after the person allowed them). */
+  notifyOn(lang: Lang): Promise<void>;
 
   // Users
   getProfile(uid: string): Promise<UserProfile | null>;

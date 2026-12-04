@@ -18,3 +18,22 @@ self.addEventListener('fetch', (e) => {
       .catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html'))),
   );
 });
+
+// New booking / delivery (sent by supabase/functions/notify).
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data.json(); } catch { /* shown without details */ }
+  e.waitUntil(self.registration.showNotification(d.title || 'ഗ്രാമസേവ', {
+    body: d.body || '', tag: d.tag || 'gramaseva', renotify: true, icon: './icon-192.png', vibrate: [300, 150, 300, 150, 300], requireInteraction: true, data: { url: d.url || '/' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL('./#' + e.notification.data.url, self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async (all) => {
+    const open = all[0];
+    if (!open) return self.clients.openWindow(url);
+    await open.focus();
+    open.postMessage({ go: e.notification.data.url });
+  }));
+});

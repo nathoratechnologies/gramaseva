@@ -17,6 +17,7 @@ import type {
   Listing, Seller, Ad, Payment, PaySettings, Enquiry, DeliveryBoy, Delivery, OrderReview, RatingStat,
 } from '../types';
 import { DEFAULT_PAY, WEEK, directReviewId, handOver } from '../types';
+import { pushOff, pushOn, pushSend } from './push';
 import { loginEmail, mobileEmail, phoneFromMobileEmail } from '../lib/owner';
 
 export const firebaseConfig = {
@@ -41,6 +42,7 @@ export function createFirebaseApi(): Api {
   auth.languageCode = 'ml';
   getRedirectResult(auth).catch((e) => console.error('Google redirect sign-in failed', e));
   const db = getFirestore(app);
+  const token = async () => auth.currentUser?.getIdToken();
 
   let confirmation: ConfirmationResult | null = null;
   let verifier: RecaptchaVerifier | null = null;
@@ -148,7 +150,11 @@ export function createFirebaseApi(): Api {
       if (!confirmation) throw new Error('no-otp');
       await confirmation.confirm(code);
     },
+    async notifyOn(lang) {
+      await pushOn(token, lang);
+    },
     async signOut() {
+      await pushOff(token);
       await signOut(auth);
     },
 
@@ -185,6 +191,7 @@ export function createFirebaseApi(): Api {
         }
       }
       await deleteDoc(doc(db, 'users', uid));
+      await pushOff(token, true);
       await auth.currentUser?.delete().catch(() => signOut(auth));
     },
     async findUsers(by, value) {
@@ -320,6 +327,7 @@ export function createFirebaseApi(): Api {
 
     async createBooking(b) {
       const r = await addDoc(collection(db, 'bookings'), b);
+      pushSend(token, 'booking', r.id);
       return r.id;
     },
     async getBooking(id) {
@@ -603,6 +611,7 @@ export function createFirebaseApi(): Api {
       } else {
         await setDoc(ref, strip(d));
       }
+      pushSend(token, 'delivery', d.id);
     },
     async updateDelivery(id, patch) {
       const { id: _i, ...rest } = patch; void _i;

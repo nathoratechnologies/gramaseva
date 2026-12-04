@@ -7,6 +7,7 @@ import { ALL_JOBS, CAT_LABEL, canonJob, isFree, rating, timeAgo } from '../lib/u
 import { WORK_CATS, VEHICLE_CATS, SHOP_CATS, isVehicle, isShop, type Category, type Provider } from '../types';
 import { statusBadge, whenText } from './Bookings';
 import { BlockButton } from '../components/Block';
+import { NotifyCard } from '../components/NotifyCard';
 import { PhotoPick } from '../components/PhotoPick';
 import { useDriverLive } from '../components/DriverLive';
 import { DriverMap, directions, latLng } from './Ride';
@@ -80,6 +81,7 @@ export function ProviderDashboard() {
       {(provider.status === 'rejected' || provider.status === 'blocked') && (
         <div className="notice bad">{L('നിങ്ങളുടെ profile വാർഡ് മെമ്പർ / പഞ്ചായത്ത് ഓഫീസ് തടഞ്ഞിരിക്കുകയാണ് (Block). ബന്ധപ്പെടുക.', 'Your profile is not shown right now. Please contact the village coordinator.')}</div>
       )}
+      <NotifyCard />
       {!provider.photo && (
         <Link to="/work/register" className="notice warn">{L('നിങ്ങളുടെ ഫോട്ടോ ചേർത്തിട്ടില്ല. ചേർക്കാൻ ഇവിടെ തൊടുക.', 'You have no photo yet. Tap here to add one.')}</Link>
       )}

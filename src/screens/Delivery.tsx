@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bike, MapPin, Navigation, Package, Phone, Store, Truck, UserCheck } from 'lucide-react';
+import { Bike, MapPin, MessageCircle, Navigation, Package, Phone, Store, Truck, UserCheck } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
+import { NotifyCard } from '../components/NotifyCard';
 import { PhotoPick } from '../components/PhotoPick';
 import { Avatar, CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { getPosition } from '../lib/geo';
 import { isPlayApp } from '../lib/store';
 import { sortedWards, wardLabel } from '../lib/panchayat';
-import { km, mapsEmbed, mapsLink, prettyDate, prettyPhone, telHref, timeAgo } from '../lib/util';
+import { km, mapsEmbed, mapsLink, prettyDate, prettyPhone, telHref, timeAgo, waHref } from '../lib/util';
 import { boyActive, deliveryLog, inMonth, pastCount, statAvg, type RatingStat, type Delivery, type DeliveryBoy, type DeliveryStatus, type DeliveryVehicle, type Enquiry } from '../types';
 import { FREQ_LABEL } from './Orders';
 import { usePay } from './Market';
@@ -163,6 +164,7 @@ export function DeliveryHome() {
     <Screen title={L('എന്റെ ഡെലിവറികൾ', 'My deliveries')}>
       {b.status === 'pending' && <div className="notice warn">{L('നിങ്ങളുടെ അപേക്ഷ Admin പരിശോധിക്കുകയാണ്. Approve ചെയ്താൽ ഇവിടെ ജോലികൾ വരും.', 'The admin is checking your request. Jobs appear here once approved.')}</div>}
       {b.status === 'suspended' && <div className="notice bad" style={{ display: 'block' }}><b>{L('നിങ്ങളുടെ account താൽക്കാലികമായി നിർത്തി വെച്ചിരിക്കുന്നു.', 'Your account is suspended.')}</b>{b.warning ? <div>{L('കാരണം', 'Reason')}: {b.warning}</div> : null}<div className="small">{L('Admin-നെ ബന്ധപ്പെടുക.', 'Please contact the admin.')}</div></div>}
+      {(b.status === 'active' || b.status === 'pending') && <NotifyCard />}
       {b.status !== 'removed' && (
         <PhotoPick name={b.name} value={b.photo ?? ''} required={!b.photo} onChange={async (photo) => {
           try { await api.saveDeliveryBoy(b.uid, { photo }); toast(L('ഫോട്ടോ സേവ് ചെയ്തു', 'Photo saved')); reload(); }
@@ -388,6 +390,14 @@ export function AssignDelivery({ e, d, onChange }: { e: Enquiry; d: Delivery | u
             </div>
           ))}
         </div>
+      )}
+      {d?.status === 'assigned' && (
+        <a className="btn sm wa block" style={{ marginTop: 8 }} target="_blank" rel="noreferrer" href={waHref(d.deliveryPhone, [
+          L('ഗ്രാമസേവ app-ൽ നിങ്ങൾക്ക് ഒരു ഡെലിവറി ഏൽപ്പിച്ചിട്ടുണ്ട്.', 'You have a new delivery on the Gramaseva app.'),
+          `📦 ${d.items}`, `${L('എടുക്കേണ്ടത്', 'Pick up')}: ${[d.shopName, d.pickupAddress].filter(Boolean).join(', ')}`,
+          'https://gramaseva-b2724.web.app/#/delivery'].join('\n'))}>
+          <MessageCircle size={16} aria-hidden /> {L('WhatsApp-ലും അറിയിക്കുക', 'Tell them on WhatsApp too')}
+        </a>
       )}
     </div>
   );

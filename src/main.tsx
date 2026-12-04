@@ -26,4 +26,7 @@ start();
 // Offline support + "install app" on phones (only when served over https, not inside previews).
 if ('serviceWorker' in navigator && hasFirebase && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => undefined));
+  // A tapped notification opens its screen.
+  navigator.serviceWorker.addEventListener('message', (e) => { if (typeof e.data?.go === 'string') location.hash = e.data.go; });
+  navigator.serviceWorker.startMessages();
 }

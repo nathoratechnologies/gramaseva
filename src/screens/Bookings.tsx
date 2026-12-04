@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2, Clock, Star, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, MessageCircle, Star, XCircle } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
 import { Avatar, CallButton, CatIcon, Empty, LoadError, Loading, Screen } from '../components/ui';
-import { CAT_LABEL, SLOTS, prettyDate, prettyPhone } from '../lib/util';
+import { CAT_LABEL, SLOTS, prettyDate, prettyPhone, waHref } from '../lib/util';
 import type { Booking, BookingStatus, Lang } from '../types';
 import { RideLive } from './Ride';
 
@@ -62,6 +62,14 @@ export function BookingStatusScreen() {
         </span>
         <CallButton phone={b.providerPhone} />
       </div>
+      {b.status === 'requested' && (
+        <a className="btn wa block" target="_blank" rel="noreferrer" href={waHref(b.providerPhone, [
+          L('ഗ്രാമസേവ app-ൽ നിങ്ങളെ ബുക്ക് ചെയ്തിട്ടുണ്ട്.', 'I booked you on the Gramaseva app.'),
+          b.type === 'ride' ? `${b.from} → ${b.to}` : b.details, whenText(b, lang), `${b.customerName} ${prettyPhone(b.customerPhone)}`,
+          `${L('മറുപടി നൽകാൻ', 'To answer')}: https://gramaseva-b2724.web.app/#/work`].join('\n'))}>
+          <MessageCircle size={20} aria-hidden />{L('WhatsApp-ലും അറിയിക്കുക', 'Tell them on WhatsApp too')}
+        </a>
+      )}
       {b.type === 'ride' && <RideLive b={b} />}
       <div className="card col" style={{ gap: 8 }}>
         {b.type === 'ride' ? (

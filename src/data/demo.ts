@@ -113,6 +113,7 @@ export function createDemoApi(): Api {
       emit();
       return true;
     },
+    async notifyOn() { /* no server in the demo */ },
     async signOut() {
       session = null;
       save();

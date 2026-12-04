@@ -132,8 +132,8 @@ export const prettyPhone = (e164: string) => {
   return d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : e164;
 };
 export const telHref = (num: string) => `tel:${num.replace(/[^\d+]/g, '')}`;
-export const waHref = (e164: string, text = '') =>
-  `https://wa.me/${e164.replace(/\D/g, '')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+export const waHref = (phone: string, text = '') =>
+  `https://wa.me/${phone.replace(/\D/g, '').replace(/^0?(\d{10})$/, '91$1')}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 
 /** Work name to show for a provider: their own job name for "Others", else the category name. */
 export function jobName(p: { category: Category; jobTitle?: string }, pair: (x: [string, string]) => string): string {
