@@ -193,7 +193,7 @@ export function Drivers() {
         const free = isFree(p);
         return (
           <div key={p.uid} className="card" style={{ opacity: free || p.imported ? 1 : 0.65 }}>
-            <Link to={`/provider/${p.uid}`}><Avatar name={p.name} className="auto" /></Link>
+            <Link to={`/provider/${p.uid}`}><Avatar name={p.name} photo={p.photo} className="auto" /></Link>
             <span className="stack grow">
               <span className="row" style={{ gap: 6 }}><b>{p.name}</b>{p.verified && <BadgeCheck size={16} color="var(--green)" aria-label="Verified" />}</span>
               <span className="muted small">{p.vehicleNo} <StarRow value={rating(p)} count={p.ratingCount} /></span>

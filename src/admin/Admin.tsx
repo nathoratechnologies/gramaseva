@@ -153,7 +153,7 @@ function ProviderRow({ p, onChange }: { p: Provider; onChange: () => void }) {
   };
   return (
     <div className="item">
-      <Avatar name={p.name} />
+      <Avatar name={p.name} photo={p.photo} />
       <span className="stack grow">
         <b>{p.name} {p.verified && <BadgeCheck size={15} color="var(--green)" aria-label="verified" />}</b>
         <span className="muted small">{jobName(p, pair)} · {rateText(p, lang)}{p.vehicleNo ? ` · ${p.vehicleNo}` : ''} · <span className="num" style={{ userSelect: 'all' }}>{prettyPhone(p.phone)}</span></span>

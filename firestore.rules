@@ -44,6 +44,14 @@ service cloud.firestore {
     function phoneOk(p) {
       return p is string && p.matches('^[+]91[6-9][0-9]{9}$') && (tokenPhone() == '' || p == tokenPhone());
     }
+    // Own photo of a worker / driver / delivery person: a small JPEG kept in the record itself.
+    function hasFace(d) { return d.get('photo', '') != ''; }
+    function faceOk(d) {
+      return !hasFace(d) || (d.photo is string && d.photo.size() > 100 && d.photo.size() <= 150000 && d.photo[0:23] == 'data:image/jpeg;base64,');
+    }
+    // Everyone except shops. Keep in step with SHOP_CATS in src/types.ts.
+    function isPerson(d) { return !(d.get('category', '') in ['bakery', 'restaurant', 'furniture', 'supermarket', 'dress', 'footwear', 'ladies', 'medical', 'hardware', 'stationery', 'mobile', 'jewellery', 'shopother']); }
+
     // India PIN code: 6 digits, not starting with 0. Required for every new profile.
     function pinOk(p) { return p is string && p.matches('^[1-9][0-9]{5}$'); }
 
@@ -128,11 +136,16 @@ service cloud.firestore {
         && request.resource.data.verified == false
         && request.resource.data.ratingSum == 0
         && request.resource.data.ratingCount == 0
+        // New workers and drivers must add their photo.
+        && faceOk(request.resource.data) && (!isPerson(request.resource.data) || hasFace(request.resource.data))
         && request.resource.data.phone == get(myDoc()).data.phone);
       allow update: if signedIn() && (
         // The provider edits their own details (not status, verification, rating or phone).
         (request.auth.uid == uid
-          && !changed().hasAny(['status', 'verified', 'ratingSum', 'ratingCount', 'lastReviewId', 'phone']))
+          && !changed().hasAny(['status', 'verified', 'ratingSum', 'ratingCount', 'lastReviewId', 'phone'])
+          // Workers and drivers can't remove the photo; those from before photos were required can go on without one.
+          && faceOk(request.resource.data)
+          && (!isPerson(request.resource.data) || hasFace(request.resource.data) || (!hasFace(resource.data) && isPerson(resource.data))))
         // Coordinator / super admin approves, verifies or blocks.
         || isAdminOf(resource.data.villageId)
         // A customer adds a rating: only together with a brand-new review for this provider.
@@ -357,8 +370,11 @@ service cloud.firestore {
       allow create: if hasProfile() && request.auth.uid == uid
         && request.resource.data.status == 'pending'
         && request.resource.data.paidUntil == 0 && request.resource.data.freeUntil == 0
+        && hasFace(request.resource.data) && faceOk(request.resource.data)
         && !('warning' in request.resource.data);
       allow update: if isOwner() || (signedIn() && request.auth.uid == uid
+        // The photo can be changed but not removed (except when the account is deleted, which blanks the name too).
+        && faceOk(request.resource.data) && (hasFace(request.resource.data) || !hasFace(resource.data) || request.resource.data.name == '')
         && !changed().hasAny(['status', 'warning', 'freeUntil', 'paidUntil', 'createdAt']));
       allow delete: if isOwner();
     }

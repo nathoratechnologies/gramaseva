@@ -130,7 +130,8 @@ export function BottomNav({ badge = 0 }: { badge?: number }) {
 }
 
 const AV_COLORS = ['#c8e6c9', '#ffe0b2', '#bbdefb', '#f8bbd0', '#d1c4e9', '#dcedc8'];
-export function Avatar({ name, size, className = '' }: { name: string; size?: 'lg'; className?: string }) {
+export function Avatar({ name, photo, size, className = '' }: { name: string; photo?: string; size?: 'lg'; className?: string }) {
+  if (photo) return <img src={photo} alt={name} className={`avatar ${size ?? ''}`} style={{ objectFit: 'cover' }} />;
   const letter = [...name.trim()][0] ?? '?';
   const color = AV_COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AV_COLORS.length];
   return (

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bike, MapPin, Navigation, Package, Phone, Store, Truck, UserCheck } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
-import { CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
+import { PhotoPick } from '../components/PhotoPick';
+import { Avatar, CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { getPosition } from '../lib/geo';
 import { isPlayApp } from '../lib/store';
 import { sortedWards, wardLabel } from '../lib/panchayat';
@@ -32,16 +33,17 @@ export function DeliveryJoin() {
   const nav = useNavigate();
   const { api, profile, homeVillage, lang, L, pair, toast } = useApp();
   const [f, setF] = useState({ name: profile?.name ?? '', phone: profile?.phone ?? '', vehicle: 'bike' as DeliveryVehicle, area: '', ward: profile?.ward ?? '' });
+  const [photo, setPhoto] = useState('');
   const [busy, setBusy] = useState(false);
   if (!profile) return null;
-  const ok = f.name.trim().length >= 2 && f.phone.replace(/\D/g, '').length >= 10;
+  const ok = !!photo && f.name.trim().length >= 2 && f.phone.replace(/\D/g, '').length >= 10;
   async function save() {
     if (!profile || busy) return;
     setBusy(true);
     try {
       await api.joinDelivery({
         uid: profile.uid, name: f.name.trim(), phone: f.phone.trim(), villageId: profile.villageId, ...(f.ward ? { ward: f.ward } : {}),
-        vehicle: f.vehicle, ...(f.area.trim() ? { area: f.area.trim().slice(0, 120) } : {}), available: true, status: 'pending', freeUntil: 0, paidUntil: 0, ...(profile.pincode ? { pincode: profile.pincode } : {}), createdAt: Date.now(),
+        photo, vehicle: f.vehicle, ...(f.area.trim() ? { area: f.area.trim().slice(0, 120) } : {}), available: true, status: 'pending', freeUntil: 0, paidUntil: 0, ...(profile.pincode ? { pincode: profile.pincode } : {}), createdAt: Date.now(),
       });
       toast(L('അപേക്ഷ അയച്ചു. Admin approve ചെയ്താൽ തുടങ്ങാം.', 'Request sent. You can start once the admin approves.'));
       nav('/delivery', { replace: true });
@@ -50,6 +52,7 @@ export function DeliveryJoin() {
   return (
     <Screen title={L('ഡെലിവറി ബോയ് ആയി ചേരുക', 'Join as a delivery person')}>
       <div className="notice">{L('കടകളിൽ നിന്നും പാൽ / മുട്ട വിൽക്കുന്നവരിൽ നിന്നും സാധനം എടുത്ത് വീടുകളിൽ എത്തിക്കാം. Admin approve ചെയ്യണം. തുടക്കത്തിൽ free.', 'Pick up from shops and milk / egg sellers and deliver to homes. Needs admin approval. Starts free.')}</div>
+      <PhotoPick name={f.name} value={photo} onChange={setPhoto} required />
       <label htmlFor="dn">{L('പേര്', 'Name')}</label>
       <input id="dn" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
       <label htmlFor="dp">{L('ഫോൺ നമ്പർ', 'Phone number')}</label>
@@ -66,7 +69,7 @@ export function DeliveryJoin() {
       <label htmlFor="da">{L('ഏതൊക്കെ സ്ഥലങ്ങളിൽ delivery ചെയ്യും?', 'Which areas do you cover?')}</label>
       <input id="da" className="input" maxLength={120} value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} placeholder={L('ഉദാ: തകഴി, ചിറയകം, കരുമാടി', 'e.g. Thakazhy, Chirayakom, Karumady')} />
       <button className="btn block" disabled={busy || !ok} onClick={save}>{L('അപേക്ഷ അയയ്ക്കുക', 'Send request')}</button>
-      <p className="muted small">{L('നിങ്ങളുടെ പേരും ഫോണും കടക്കാർക്ക് കാണാം. നിങ്ങൾക്ക് ഏൽപ്പിക്കുന്ന ഓർഡറിലെ വിലാസം മാത്രമേ നിങ്ങൾക്ക് കാണൂ.', 'Shops can see your name and phone. You only see the address of orders handed to you.')}</p>
+      <p className="muted small">{L('നിങ്ങളുടെ പേരും ഫോട്ടോയും ഫോണും കടക്കാർക്കും app ഉപയോഗിക്കുന്നവർക്കും കാണാം. നിങ്ങൾക്ക് ഏൽപ്പിക്കുന്ന ഓർഡറിലെ വിലാസം മാത്രമേ നിങ്ങൾക്ക് കാണൂ.', 'Shops and app users can see your name, photo and phone. You only see the address of orders handed to you.')}</p>
     </Screen>
   );
 }
@@ -160,6 +163,12 @@ export function DeliveryHome() {
     <Screen title={L('എന്റെ ഡെലിവറികൾ', 'My deliveries')}>
       {b.status === 'pending' && <div className="notice warn">{L('നിങ്ങളുടെ അപേക്ഷ Admin പരിശോധിക്കുകയാണ്. Approve ചെയ്താൽ ഇവിടെ ജോലികൾ വരും.', 'The admin is checking your request. Jobs appear here once approved.')}</div>}
       {b.status === 'suspended' && <div className="notice bad" style={{ display: 'block' }}><b>{L('നിങ്ങളുടെ account താൽക്കാലികമായി നിർത്തി വെച്ചിരിക്കുന്നു.', 'Your account is suspended.')}</b>{b.warning ? <div>{L('കാരണം', 'Reason')}: {b.warning}</div> : null}<div className="small">{L('Admin-നെ ബന്ധപ്പെടുക.', 'Please contact the admin.')}</div></div>}
+      {b.status !== 'removed' && (
+        <PhotoPick name={b.name} value={b.photo ?? ''} required={!b.photo} onChange={async (photo) => {
+          try { await api.saveDeliveryBoy(b.uid, { photo }); toast(L('ഫോട്ടോ സേവ് ചെയ്തു', 'Photo saved')); reload(); }
+          catch (e) { console.error(e); toast(L('സേവ് ചെയ്യാൻ പറ്റിയില്ല', "Couldn't save")); }
+        }} />
+      )}
       {b.status === 'removed' && <div className="notice bad">{L('നിങ്ങളെ ഡെലിവറി list-ൽ നിന്ന് മാറ്റി.', 'You have been removed from the delivery list.')}</div>}
       {b.status === 'active' && (
         <div className="card" style={{ display: 'block' }}>
@@ -421,7 +430,7 @@ export function DeliveryBoys() {
       {!list && !err && <Loading />}
       {rows.map((b) => (
         <div key={b.uid} className="card" style={{ display: 'block', opacity: b.available ? 1 : 0.7 }}>
-          <div className="row between"><b>{VEHICLE[b.vehicle][2]} {b.name}{Date.now() - b.createdAt < 7 * 86400000 && <span className="badge warn" style={{ marginLeft: 6 }}>{L('പുതിയത്', 'New')}</span>}</b><span className={b.available ? 'badge' : 'badge grey'}>{b.available ? L('ലഭ്യം', 'Available') : L('ഓഫ്', 'Off')}</span></div>
+          <div className="row between"><span className="row" style={{ gap: 10 }}>{b.photo && <Avatar name={b.name} photo={b.photo} />}<b>{VEHICLE[b.vehicle][2]} {b.name}{Date.now() - b.createdAt < 7 * 86400000 && <span className="badge warn" style={{ marginLeft: 6 }}>{L('പുതിയത്', 'New')}</span>}</b></span><span className={b.available ? 'badge' : 'badge grey'}>{b.available ? L('ലഭ്യം', 'Available') : L('ഓഫ്', 'Off')}</span></div>
           <div className="row small" style={{ gap: 8 }}>
             <StatStars s={data?.stats[b.uid]} />
             {samePin(b) && <span className="badge">📍 {L('നിങ്ങളുടെ പിൻകോഡ്', 'Your PIN code')}</span>}

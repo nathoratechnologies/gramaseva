@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Trash2, X } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
-import { Loading, LoadError, Screen } from '../components/ui';
+import { Avatar, Loading, LoadError, Screen } from '../components/ui';
 import { isOwner } from '../lib/owner';
 import { panchayatName } from '../lib/panchayat';
 import { prettyDate, prettyPhone, telHref, timeAgo } from '../lib/util';
@@ -157,6 +157,7 @@ export function Business() {
               : b.status === 'removed' ? ['badge grey', L('മാറ്റി', 'Removed')] : boyActive(b) ? ['badge', 'Active'] : ['badge bad', L('Fee കഴിഞ്ഞു', 'Fee expired')];
             return (
               <div key={b.uid} className="card" style={{ display: 'block' }}>
+                {b.photo ? <Avatar name={b.name} photo={b.photo} size="lg" /> : b.status !== 'removed' && <span className="badge warn">{L('ഫോട്ടോ ഇല്ല', 'No photo')}</span>}
                 <div className="row between"><b>{VEHICLE[b.vehicle][2]} {b.name}</b><span className={badge[0]}>{badge[1]}</span></div>
                 <div className="small"><a className="link" href={telHref(b.phone)}>{showPhone(b.phone)}</a> · {vname(b.villageId)}{b.area ? ` · ${b.area}` : ''}</div>
                 <div className="small muted">

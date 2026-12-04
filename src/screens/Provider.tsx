@@ -6,6 +6,7 @@ import { Avatar, CallButton, Empty, Loading, Screen } from '../components/ui';
 import { ALL_JOBS, CAT_LABEL, canonJob, isFree, rating, timeAgo } from '../lib/util';
 import { WORK_CATS, VEHICLE_CATS, SHOP_CATS, isVehicle, isShop, type Category, type Provider } from '../types';
 import { statusBadge, whenText } from './Bookings';
+import { PhotoPick } from '../components/PhotoPick';
 import { useDriverLive } from '../components/DriverLive';
 import { DriverMap, directions, latLng } from './Ride';
 
@@ -77,6 +78,9 @@ export function ProviderDashboard() {
       )}
       {(provider.status === 'rejected' || provider.status === 'blocked') && (
         <div className="notice bad">{L('നിങ്ങളുടെ profile വാർഡ് മെമ്പർ / പഞ്ചായത്ത് ഓഫീസ് തടഞ്ഞിരിക്കുകയാണ് (Block). ബന്ധപ്പെടുക.', 'Your profile is not shown right now. Please contact the village coordinator.')}</div>
+      )}
+      {!provider.photo && (
+        <Link to="/work/register" className="notice warn">{L('നിങ്ങളുടെ ഫോട്ടോ ചേർത്തിട്ടില്ല. ചേർക്കാൻ ഇവിടെ തൊടുക.', 'You have no photo yet. Tap here to add one.')}</Link>
       )}
       <div className="card" style={{ background: free ? 'var(--green)' : 'var(--surface)', color: free ? '#fff' : undefined, padding: 18 }}>
         <span className="stack grow">
@@ -164,6 +168,7 @@ export function ProviderRegister() {
   const [radius, setRadius] = useState(p0?.radiusKm ?? 5);
   const [years, setYears] = useState(String(p0?.experienceYears ?? ''));
   const [vehicleNo, setVehicleNo] = useState(p0?.vehicleNo ?? '');
+  const [photo, setPhoto] = useState(p0?.photo ?? '');
   const [about, setAbout] = useState(p0?.about ?? '');
   const [job, setJob] = useState(p0?.jobTitle ?? '');
   const [shopName, setShopName] = useState(p0?.shopName ?? '');
@@ -192,6 +197,7 @@ export function ProviderRegister() {
         ratingSum: p0?.ratingSum ?? 0, ratingCount: p0?.ratingCount ?? 0, createdAt: p0?.createdAt ?? Date.now(),
         ...(years ? { experienceYears: Number(years) } : {}),
         ...(vehicle && vehicleNo.trim() ? { vehicleNo: vehicleNo.trim().toUpperCase() } : {}),
+        ...(!shop && photo ? { photo } : {}),
         ...(about.trim() ? { about: about.trim() } : {}),
         ...(shop ? { shopName: shopName.trim().slice(0, 60), ...(address.trim() ? { address: address.trim().slice(0, 150) } : {}), ...(hours.trim() ? { openHours: hours.trim().slice(0, 60) } : {}) } : {}),
         ...((cat === 'other' || cat === 'shopother') && job.trim() ? { jobTitle: canonJob(job).slice(0, 40) } : {}),
@@ -240,6 +246,7 @@ export function ProviderRegister() {
           <input id="rate" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))} style={{ border: 0, outline: 0, flex: 1, fontSize: 18, background: 'transparent', minWidth: 0 }} />
         </label>
       </div>}
+      {!shop && <PhotoPick name={profile.name} value={photo} onChange={setPhoto} required />}
       {vehicle && (
         <div className="field"><label htmlFor="veh">{L('വാഹന നമ്പർ', 'Vehicle number')}</label><input id="veh" className="input" value={vehicleNo} onChange={(e) => setVehicleNo(e.target.value)} placeholder="KL 08 AB 1234" /></div>
       )}
@@ -252,11 +259,13 @@ export function ProviderRegister() {
       {!p0 && (
         <button className="card tap" onClick={() => setAgree(!agree)} role="checkbox" aria-checked={agree}>
           <span className={'check' + (agree ? ' on' : '')}>{agree && <Check size={18} />}</span>
-          <span className="grow small">{L(`എന്റെ പേരും ഫോൺ നമ്പറും (${profile.phone}) ഗ്രാമസേവയിൽ എല്ലാവർക്കും കാണിക്കാൻ ഞാൻ സമ്മതിക്കുന്നു.`, `I agree to show my name and phone number (${profile.phone}) to everyone on Gramaseva.`)}</span>
+          <span className="grow small">{!shop
+            ? L(`എന്റെ പേരും ഫോട്ടോയും ഫോൺ നമ്പറും (${profile.phone}) ഗ്രാമസേവയിൽ എല്ലാവർക്കും കാണിക്കാൻ ഞാൻ സമ്മതിക്കുന്നു.`, `I agree to show my name, photo and phone number (${profile.phone}) to everyone on Gramaseva.`)
+            : L(`എന്റെ പേരും ഫോൺ നമ്പറും (${profile.phone}) ഗ്രാമസേവയിൽ എല്ലാവർക്കും കാണിക്കാൻ ഞാൻ സമ്മതിക്കുന്നു.`, `I agree to show my name and phone number (${profile.phone}) to everyone on Gramaseva.`)}</span>
         </button>
       )}
       <div className="notice"><ShieldCheck size={20} style={{ flex: 'none' }} />{L('Village Coordinator / വാർഡ് മെമ്പർ പരിശോധിച്ചാൽ Verified badge കിട്ടും.', 'You get a Verified badge after the village coordinator or ward member checks you.')}</div>
-      <button className="btn block" disabled={busy || (!shop && !rate) || !agree || (vehicle && !vehicleNo.trim()) || ((cat === 'other' || cat === 'shopother') && job.trim().length < 2) || (shop && shopName.trim().length < 2)} onClick={save}>{p0 ? L('സേവ് ചെയ്യുക', 'Save') : L('Register ചെയ്യുക', 'Register')}</button>
+      <button className="btn block" disabled={busy || (!shop && !rate) || !agree || (vehicle && !vehicleNo.trim()) || (!shop && !photo) || ((cat === 'other' || cat === 'shopother') && job.trim().length < 2) || (shop && shopName.trim().length < 2)} onClick={save}>{p0 ? L('സേവ് ചെയ്യുക', 'Save') : L('Register ചെയ്യുക', 'Register')}</button>
     </Screen>
   );
 }

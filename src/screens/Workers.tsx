@@ -59,7 +59,7 @@ function ProviderCard({ p, dist }: { p: Provider; dist: number }) {
   const ask = !free && !!p.imported; // added from Excel: no live status, just call
   return (
     <Link to={`/provider/${p.uid}`} className="card" style={{ opacity: free || ask ? 1 : 0.7 }}>
-      <Avatar name={p.name} className={isVehicle(p.category) ? 'auto' : ''} />
+      <Avatar name={p.name} photo={p.photo} className={isVehicle(p.category) ? 'auto' : ''} />
       <span className="stack grow">
         <span className="row" style={{ gap: 6 }}>
           <b style={{ fontSize: 16 }}>{p.name}</b>
@@ -164,7 +164,7 @@ export function ProviderProfile() {
   return (
     <Screen title="" right={<Link to={`/report/${p.uid}`} className="iconbtn" aria-label={L('പരാതി', 'Report')}><Flag size={20} /></Link>}>
       <div className="stack" style={{ alignItems: 'center', gap: 8, textAlign: 'center' }}>
-        <Avatar name={p.name} size="lg" className={isVehicle(p.category) ? 'auto' : ''} />
+        <Avatar name={p.name} photo={p.photo} size="lg" className={isVehicle(p.category) ? 'auto' : ''} />
         <h1 className="h2">{p.shopName || p.name}</h1>
         {p.shopName && <span className="muted small">{L('ഉടമ', 'Owner')}: {p.name}</span>}
         <span className="row" style={{ justifyContent: 'center' }}>

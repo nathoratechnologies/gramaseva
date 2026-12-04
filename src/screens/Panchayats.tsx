@@ -142,7 +142,7 @@ export function PanchayatPeople() {
           <p className="section row" style={{ gap: 8 }}><CatIcon cat={c} size={20} />{pair(CAT_LABEL[c])} ({list.length})</p>
           {list.map((p) => (
             <Link key={p.uid} to={`/provider/${p.uid}`} className="card">
-              <Avatar name={p.name} />
+              <Avatar name={p.name} photo={p.photo} />
               <span className="stack grow">
                 <b>{p.name}</b>
                 <span className="muted small">

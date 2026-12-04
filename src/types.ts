@@ -108,6 +108,8 @@ export interface Provider {
   openHours?: string;
   experienceYears?: number;
   vehicleNo?: string;
+  /** The worker's / driver's own photo (small JPEG data URL). Required for new ones; shops don't need it. */
+  photo?: string;
   about?: string;
   /** Added by the super admin from the Excel sheet (no app account): call only, no booking. */
   imported?: boolean;
@@ -448,6 +450,7 @@ export interface DeliveryBoy {
   ward?: string;
   vehicle: DeliveryVehicle;
   area?: string; // where they deliver
+  photo?: string; // own photo (small JPEG data URL), required to join
   available: boolean;
   busyWith?: string; // id of the one-time delivery accepted and not yet delivered ('' = free)
   status: DeliveryBoyStatus;

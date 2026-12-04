@@ -178,7 +178,7 @@ export function createFirebaseApi(): Api {
       for (const path of ['sellers', 'deliveryBoys']) {
         const ref = doc(db, path, uid);
         if ((await getDoc(ref)).exists()) {
-          await updateDoc(ref, { name: '', phone: '', villageId: '', ...(path === 'deliveryBoys' ? { available: false, ward: '', area: '', pincode: '' } : {}) });
+          await updateDoc(ref, { name: '', phone: '', villageId: '', ...(path === 'deliveryBoys' ? { available: false, ward: '', area: '', pincode: '', photo: '' } : {}) });
         }
       }
       await deleteDoc(doc(db, 'users', uid));
@@ -282,7 +282,7 @@ export function createFirebaseApi(): Api {
         const { status: _s, verified: _v, ratingSum: _rs, ratingCount: _rc, lastReviewId: _l, uid: _u, ...editable } = p;
         void _s; void _v; void _rs; void _rc; void _l; void _u;
         // updateDoc keeps fields that aren't sent, so details the person cleared are deleted by name.
-        const optional = ['about', 'address', 'openHours', 'vehicleNo', 'shopName', 'jobTitle', 'experienceYears', 'ward'] as const;
+        const optional = ['about', 'address', 'openHours', 'vehicleNo', 'shopName', 'jobTitle', 'experienceYears', 'ward', 'photo'] as const;
         const cleared = Object.fromEntries(optional.filter((k) => editable[k] === undefined).map((k) => [k, deleteField()]));
         await updateDoc(ref, { ...editable, ...cleared });
       } else {
