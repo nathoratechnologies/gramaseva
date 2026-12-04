@@ -34,9 +34,10 @@ export interface Village {
   panchayatPhone?: string;
   createdBy?: string;
   wards?: Ward[];
-  /** Election Commission code, filled in by the app (data/kerala.ts), as are the three below. */
+  /** Election Commission code, filled in by the app (data/kerala.ts), as are the four below. */
   code?: string;
   wardCount?: number;
+  districtEn?: string;
   auto?: boolean; // comes with the app, not saved in the database
   official?: boolean; // the wards are the Election Commission's, so their numbers are real
 }

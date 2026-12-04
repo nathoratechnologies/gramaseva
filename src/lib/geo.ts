@@ -56,12 +56,12 @@ async function osm(lat: number, lng: number, lang: 'ml' | 'en') {
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Best-effort names for a point. Any part that fails comes back empty for the person to type. */
-export async function reverseGeocode(lat: number, lng: number): Promise<Place> {
+/** Best-effort names for a point. Any part that fails comes back empty for the person to type. village = false is quicker: panchayat and district only. */
+export async function reverseGeocode(lat: number, lng: number, village = true): Promise<Place> {
   const [ml, en] = await Promise.all([bdc(lat, lng, 'ml').catch(() => null), bdc(lat, lng, 'en').catch(() => null)]);
-  const vMl = await osm(lat, lng, 'ml').catch(() => '');
-  await pause(1100); // Nominatim allows one request per second
-  const vEn = await osm(lat, lng, 'en').catch(() => '');
+  const vMl = village ? await osm(lat, lng, 'ml').catch(() => '') : '';
+  if (village) await pause(1100); // Nominatim allows one request per second
+  const vEn = village ? await osm(lat, lng, 'en').catch(() => '') : '';
   return {
     lat, lng,
     district: ml?.district ?? '',

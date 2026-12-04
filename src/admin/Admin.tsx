@@ -325,8 +325,8 @@ function VillagesAdmin() {
   }
   async function save() {
     const id = v.id || v.nameEn.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const { code: _c, wardCount: _n, auto: _a, official, wards, ...own } = v; // filled in by the app, not saved
-    void _c; void _n; void _a;
+    const { code: _c, wardCount: _n, districtEn: _d, auto: _a, official, wards, ...own } = v; // filled in by the app, not saved
+    void _c; void _n; void _d; void _a;
     await api.saveVillage({ ...own, ...(wards && !official ? { wards } : {}), id, lat: Number(v.lat), lng: Number(v.lng) });
     await refresh();
     setV(blank);

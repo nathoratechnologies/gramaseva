@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Home as HomeIcon, MapPin, Navigation, Search, Users } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
@@ -9,88 +9,82 @@ import { Avatar, CallButton, CatIcon, Empty, Loading, Screen } from '../componen
 import { CAT_LABEL, isFree } from '../lib/util';
 import { SHOP_CATS, VEHICLE_CATS, WORK_CATS, type Category, type Provider } from '../types';
 
-/** Find the panchayat the phone is in: by the name from the map, else the nearest one within 6 km. */
-export async function locatePanchayat(panchayats: Panchayat[]): Promise<{ found: Panchayat | null; place: Place | null }> {
-  const here = await getPosition();
-  const place = await reverseGeocode(here.lat, here.lng).catch(() => null);
-  if (place?.panchayat && place.district) {
-    const k = panchayatKey({ district: place.district, panchayat: place.panchayat });
+/** The panchayat a point is in: by the name from the map, else the nearest one within 6 km. */
+function panchayatAt(panchayats: Panchayat[], at: Place): Panchayat | null {
+  if (at.panchayat && at.district) {
+    const k = panchayatKey({ district: at.district, panchayat: at.panchayat });
     // Several panchayats in Kerala share a name: it must also be nearby.
-    const same = [norm(place.panchayat), norm(place.panchayatEn)].filter(Boolean);
+    const same = [norm(at.panchayat), norm(at.panchayatEn)].filter(Boolean);
     const byName = panchayats.find((p) => p.key === k)
-      ?? panchayats.find((p) => km(here, p.main) <= 20 && [p.main.name, p.main.nameEn, p.main.panchayat].some((n) => same.includes(norm(n))));
-    if (byName) return { found: byName, place };
+      ?? panchayats.find((p) => km(at, p.main) <= 20 && [p.main.name, p.main.nameEn, p.main.panchayat].some((n) => same.includes(norm(n))));
+    if (byName) return byName;
   }
   const near = panchayats
     .filter((p) => p.main.status === 'live')
-    .map((p) => ({ p, d: km(here, p.main) }))
-    .sort((a, b) => a.d - b.d)[0];
-  if (near && near.d <= 6) return { found: near.p, place };
-  return { found: null, place: place ?? { lat: here.lat, lng: here.lng, district: '', districtEn: '', panchayat: '', panchayatEn: '', village: '', villageEn: '' } };
+    .map((p) => ({ p, d: km(at, p.main) }))
+    .sort((x, y) => x.d - y.d)[0];
+  return near && near.d <= 6 ? near.p : null;
 }
 
-/** Search + district filter + location, used both to browse and to set the home panchayat. */
+/** Shows the panchayat the phone is in by itself; any other one is found by typing its name. */
 export function PanchayatChooser({ selected, onPick, onNotFound }: { selected?: string | null; onPick: (p: Panchayat) => void; onNotFound?: (place: Place) => void }) {
-  const { panchayats, view, homeVillage, lang, L, toast } = useApp();
+  const { panchayats, lang, L } = useApp();
   const [max, setMax] = useState(30);
-  const near = homeVillage ?? view?.main ?? null;
   const [q, setQ] = useState('');
-  const [district, setDistrict] = useState('all');
-  const [locating, setLocating] = useState(false);
-  const districts = [...new Set(panchayats.map((p) => p.district))];
-  const list = useMemo(() => {
-    const t = q.trim().toLowerCase();
+  const [at, setAt] = useState<Place | null>(null);
+  const [state, setState] = useState<'finding' | 'done' | 'failed'>('finding');
+  const here = useMemo(() => (at ? panchayatAt(panchayats, at) : null), [panchayats, at]);
+  const t = q.trim().toLowerCase();
+  const hits = useMemo(() => {
+    if (!t) return [];
     const n = norm(t);
-    const hit = panchayats.filter((p) => (district === 'all' || p.district === district)
-      && (!t || [p.main.name, p.main.nameEn, p.main.panchayat, p.district].some((s) => s && (s.toLowerCase().includes(t) || (!!n && norm(s).includes(n))))));
-    // Closest to home first, or names starting with what was typed.
-    if (t) return hit.sort((a, b) => Number(norm(b.main.name).startsWith(n) || norm(b.main.nameEn).startsWith(n)) - Number(norm(a.main.name).startsWith(n) || norm(a.main.nameEn).startsWith(n)));
-    return near && (near.lat || near.lng) ? hit.sort((a, b) => km(near, a.main) - km(near, b.main)) : hit;
-  }, [panchayats, q, district, near]);
+    const starts = (p: Panchayat) => Number(norm(p.main.name).startsWith(n) || norm(p.main.nameEn).startsWith(n));
+    return panchayats
+      .filter((p) => [p.main.name, p.main.nameEn, p.main.panchayat, p.district, p.main.districtEn].some((s) => s && (s.toLowerCase().includes(t) || (!!n && norm(s).includes(n)))))
+      .sort((x, y) => starts(y) - starts(x));
+  }, [panchayats, t]);
+  const list = t ? hits : here ? [here] : [];
 
   async function locate() {
-    setLocating(true);
+    setState('finding');
     try {
-      const { found, place } = await locatePanchayat(panchayats);
-      if (found) {
-        toast(L(`നിങ്ങൾ ഇപ്പോൾ: ${panchayatName(found.main, 'ml')}`, `You are in: ${panchayatName(found.main, 'en')}`));
-        onPick(found);
-      } else if (place && onNotFound) onNotFound(place);
-      else toast(L('ഈ സ്ഥലത്തെ പഞ്ചായത്ത് ഇതുവരെ ഗ്രാമസേവയിൽ ഇല്ല. ലിസ്റ്റിൽ നിന്ന് തിരഞ്ഞെടുക്കുക.', "This place's panchayat isn't on Gramaseva yet. Choose from the list."));
-    } catch {
-      toast(L('Location കിട്ടിയില്ല. ഫോണിൽ Location on ആണോ എന്നും ഈ site-ന് അനുവാദം കൊടുത്തോ എന്നും നോക്കുക.', "Couldn't get your location. Check that Location is on and this site is allowed to use it."));
-    } finally { setLocating(false); }
+      const pos = await getPosition();
+      setAt(await reverseGeocode(pos.lat, pos.lng, false));
+      setState('done');
+    } catch { setState('failed'); }
   }
+  useEffect(() => { void locate(); }, []);
 
   return (
     <>
-      <button className="btn block outline" onClick={locate} disabled={locating}>
-        <Navigation size={20} aria-hidden />{locating ? L('സ്ഥലം കണ്ടെത്തുന്നു…', 'Finding your place…') : L('ഞാൻ ഇപ്പോൾ ഉള്ള പഞ്ചായത്ത് (location)', 'The panchayat I am in now (location)')}
-      </button>
       <label className="input row nowrap" htmlFor="psearch" style={{ minHeight: 50, gap: 10 }}>
         <Search size={20} color="var(--grey)" aria-hidden />
-        <input id="psearch" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('പഞ്ചായത്ത് / ജില്ല തിരയുക', 'Search panchayat / district')}
+        <input id="psearch" value={q} onChange={(e) => { setQ(e.target.value); setMax(30); }} placeholder={L('മറ്റൊരു പഞ്ചായത്ത് തിരയുക', 'Search another panchayat')}
           style={{ border: 0, outline: 0, flex: 1, minWidth: 0, fontSize: 16, background: 'transparent' }} />
       </label>
-      {districts.length > 1 && (
-        <div className="chips">
-          <button className={'chip' + (district === 'all' ? ' on' : '')} onClick={() => setDistrict('all')}>{L('എല്ലാ ജില്ലയും', 'All districts')}</button>
-          {districts.map((d) => <button key={d} className={'chip' + (district === d ? ' on' : '')} onClick={() => setDistrict(d)}>{d}</button>)}
-        </div>
-      )}
+      {!t && state === 'finding' && <p className="muted center">{L('നിങ്ങളുടെ സ്ഥലം കണ്ടെത്തുന്നു…', 'Finding your place…')}</p>}
+      {!t && state === 'failed' && <div className="notice warn">{L('Location കിട്ടിയില്ല. ഫോണിൽ Location on ആക്കി അനുവാദം കൊടുക്കുക, അല്ലെങ്കിൽ പേര് തിരയുക.', "Couldn't get your location. Turn on Location and allow it, or search by name.")}</div>}
+      {!t && state === 'done' && !here && <div className="notice warn">{L('ഈ സ്ഥലത്തെ പഞ്ചായത്ത് കണ്ടെത്താനായില്ല. പേര് തിരയുക.', "Couldn't tell which panchayat this is. Search by name.")}</div>}
+      {!t && state === 'done' && here && <p className="section row" style={{ gap: 6 }}><Navigation size={16} aria-hidden />{L('നിങ്ങൾ ഇപ്പോൾ ഇവിടെയാണ്', 'You are here now')}</p>}
       {list.slice(0, max).map((p) => (
         <button key={p.key} className="card tap" disabled={p.main.status !== 'live'} onClick={() => onPick(p)}
           style={{ outline: selected === p.key ? '2px solid var(--green)' : undefined, opacity: p.main.status === 'live' ? 1 : 0.6 }}>
           <MapPin size={22} color={p.main.status === 'live' ? 'var(--green)' : 'var(--grey)'} aria-hidden />
           <span className="stack grow" style={{ textAlign: 'left' }}>
             <b>{panchayatName(p.main, lang)}</b>
-            <span className="muted small">{p.district}{(p.main.wards?.length || p.main.wardCount) ? ` · ${p.main.wards?.length || p.main.wardCount} ${L('വാർഡുകൾ', 'wards')}` : ''}</span>
+            <span className="muted small">{(lang === 'en' && p.main.districtEn) || p.district}{(p.main.wards?.length || p.main.wardCount) ? ` · ${p.main.wards?.length || p.main.wardCount} ${L('വാർഡുകൾ', 'wards')}` : ''}</span>
           </span>
-          {p.main.status === 'live' ? <span className="badge">{L('ലഭ്യം', 'Live')}</span> : <span className="badge grey">{L('ഉടൻ വരുന്നു', 'Coming soon')}</span>}
+          {p.main.status !== 'live' && <span className="badge grey">{L('ഉടൻ വരുന്നു', 'Coming soon')}</span>}
         </button>
       ))}
       {list.length > max && <button className="btn block outline" onClick={() => setMax(max + 60)}>{L('കൂടുതൽ കാണിക്കുക', 'Show more')} ({list.length - max})</button>}
-      {list.length === 0 && <p className="muted center">{L('ഒന്നും കിട്ടിയില്ല.', 'Nothing found.')}</p>}
+      {t && list.length === 0 && <p className="muted center">{L('ഒന്നും കിട്ടിയില്ല.', 'Nothing found.')}</p>}
+      {!t && (state === 'failed' || (state === 'done' && !here)) && (
+        <button className="btn block outline" onClick={locate}><Navigation size={20} aria-hidden />{L('വീണ്ടും location നോക്കുക', 'Try my location again')}</button>
+      )}
+      {!t && state === 'done' && !here && at && onNotFound && (
+        <button className="link" style={{ alignSelf: 'center' }} onClick={() => onNotFound(at)}>{L('ഈ സ്ഥലം പുതിയതായി ചേർക്കുക', 'Add this place')}</button>
+      )}
     </>
   );
 }
