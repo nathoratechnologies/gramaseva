@@ -3,6 +3,7 @@ import { useMemo, useState, type ComponentType } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Store, MapPin, MessageSquareWarning, Bus, Check, Droplet, HeartPulse, Hospital, Landmark, Plus, School, Ship, Trash2, TrainFront, type LucideProps } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
+import { BusStops } from '../components/BusStops';
 import { NearbyPlaces, TransitSearch } from '../components/Nearby';
 import { CallButton, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { panchayatName, sortedWards, wardLabel } from '../lib/panchayat';
@@ -286,8 +287,10 @@ export function Timings() {
         ))}
       </div>
       {village && <p className="muted small">{panchayatName(village, lang)} · <Link className="link" to="/panchayats">{L('മാറ്റുക', 'Change')}</Link></p>}
-      {mode !== 'boat' && <NearbyPlaces key={mode} kind={mode} times={mode === 'bus' ? ofMode : undefined} />}
-      {mode !== 'boat' && <TransitSearch />}
+      {mode === 'train' && <NearbyPlaces key={mode} kind={mode} />}
+      {mode === 'bus' && <BusStops times={ofMode} />}
+      {mode === 'train' && <TransitSearch />}
+      {mode === 'bus' && rows.length > 0 && <p className="section">{L('നാട്ടുകാർ ചേർത്ത ബസ് സമയം', 'Bus times added by people')}</p>}
       {stops.length > 1 && (
         <select className="input" aria-label={L('സ്റ്റോപ്പ്', 'Stop')} value={stop} onChange={(e) => setStop(e.target.value)}>
           <option value="">{L('എല്ലാ സ്റ്റോപ്പുകളും', 'All stops')}</option>
@@ -317,10 +320,9 @@ export function Timings() {
           </span>
         </div>
       ))}
-      {list && rows.length === 0 && mode !== 'train' && (
+      {list && rows.length === 0 && mode === 'boat' && (
         <Empty icon={<Ic Icon={m.Icon} color={m.color} bg={m.bg} size={26} />}
-          text={mode === 'bus' ? L('ബസ് സമയം ഇതുവരെ ആരും ചേർത്തിട്ടില്ല. നിങ്ങൾക്ക് അറിയാവുന്ന ബസ് സമയം ചേർക്കൂ.', 'No bus times yet. Add a bus time you know.')
-            : L('ഇതുവരെ ചേർത്തിട്ടില്ല. വാർഡ് മെമ്പർ / admin ചേർക്കും.', 'Not added yet. Your ward member / admin will add them.')} />
+          text={L('ഇതുവരെ ചേർത്തിട്ടില്ല. വാർഡ് മെമ്പർ / admin ചേർക്കും.', 'Not added yet. Your ward member / admin will add them.')} />
       )}
       {canAdd && <button className="btn block" onClick={() => nav(`/timings/new?mode=${mode}`)}><Plus size={20} /> {L(`${m.label[0]} സമയം ചേർക്കുക`, `Add ${m.label[1].toLowerCase()} time`)}</button>}
       {!canAdd && mode === 'boat' && <p className="muted small center">{L('ബോട്ട് സമയങ്ങൾ വാർഡ് മെമ്പർ / admin ആണ് ചേർക്കുന്നത്.', 'Boat times are added by your ward member / admin.')}</p>}

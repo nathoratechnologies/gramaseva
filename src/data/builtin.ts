@@ -53,6 +53,7 @@ const tm = (id: string, time: string, from: string, to: string, stop: string, na
   id: 'b-' + id, villageId: 'alappuzha-thakazhy', mode, number, name, stop, from, to, time, note,
   days: 'ദിവസവും', addedBy: 'builtin', addedByName: 'Gramaseva (web)', createdAt: 0,
 });
+const later = (t: string, min: number) => { const [h, m] = t.split(':').map(Number), a = h * 60 + m + min; return `${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`; };
 const RAW_TIMINGS: Timing[] = [
   ...['05:00', '05:20', '05:40', '06:00', '06:15', '06:25', '06:40', '07:00'].map((t) => {
     const [h, m] = t.split(':').map(Number); const a = h * 60 + m + 45; const at = String(Math.floor(a / 60)).padStart(2, '0') + ':' + String(a % 60).padStart(2, '0');
@@ -64,7 +65,7 @@ const RAW_TIMINGS: Timing[] = [
   tm('tzy-1410', '14:10', 'തകഴി', 'എറണാകുളം', 'തകഴി ബസ് സ്റ്റോപ്പ്', 'KSRTC Limited Stop', 'എറണാകുളത്ത് ~18:55 (വെബ് ലിസ്റ്റിംഗ്; സമയം ഉറപ്പുവരുത്തുക)'),
   ...[['04:00', 'KSRTC Super Fast'], ['04:55', 'KSRTC'], ['06:50', 'KSRTC'], ['07:15', 'KSRTC Swift (ആലപ്പുഴ 08:25)'], ['08:00', 'KSRTC'], ['08:30', 'KSRTC'],
     ['11:00', 'KSRTC (ആലപ്പുഴ 12:05)'], ['14:45', 'KSRTC (ആലപ്പുഴ 15:50)'], ['18:40', 'KSRTC (ആലപ്പുഴ 19:50)']].map(([t, n]) =>
-    tm('tvl-' + t, t, 'തിരുവല്ല', 'ആലപ്പുഴ', 'തിരുവല്ല ബസ് സ്റ്റാൻഡ് → ആലപ്പുഴ', n, 'തിരുവല്ലയിൽ നിന്നുള്ള സമയം; തകഴി വഴി; യാത്ര ~1 മണിക്കൂർ 15 മിനിറ്റ്')),
+    tm('tvl-' + t, later(t, 30), 'തിരുവല്ല', 'ആലപ്പുഴ', 'തകഴി ബസ് സ്റ്റോപ്പ്', n, `തിരുവല്ലയിൽ നിന്ന് ${t}-ന് പുറപ്പെടും · തകഴിയിൽ ഏകദേശ സമയം (ഏകദേശം 30 മിനിറ്റ് കഴിഞ്ഞ്)`)),
   tm('trn-56319', '20:14', 'എറണാകുളം ജം.', 'കായംകുളം', 'തകഴി സ്റ്റേഷൻ', 'Ernakulam – Kayamkulam Passenger',
     'എറണാകുളത്തുനിന്ന് 18:25-ന് പുറപ്പെടും · തകഴിയിൽ 20:14 · യാത്ര 1 മ. 49 മി. · ടിക്കറ്റ് ₹45 (കുട്ടി ₹30)', 'train', '56319'),
   tm('trn-56320', '09:20', 'തകഴി', 'എറണാകുളം ജം.', 'തകഴി സ്റ്റേഷൻ', 'Kayamkulam – Ernakulam Passenger',
@@ -107,7 +108,7 @@ function enTiming(t: Timing): Timing {
     Object.assign(en, { from: 'Alappuzha', to: 'Thiruvalla', stop: 'Thakazhy bus stop', name: 'KSRTC (Alappuzha → Thiruvalla)',
       note: `Leaves Alappuzha at ${dep} · approx. time at Thakazhy` + (dep === '07:00' ? ' (Vandanam 07:25, Ambalappuzha 07:35, Thakazhy 07:45)' : ' (about 45 min later)') });
   } else if (id.startsWith('b-tvl-')) {
-    Object.assign(en, { from: 'Thiruvalla', to: 'Alappuzha', stop: 'Thiruvalla bus stand → Alappuzha', name: tx(t.name), note: 'Departure time from Thiruvalla; via Thakazhy; about 1 h 15 min' });
+    Object.assign(en, { from: 'Thiruvalla', to: 'Alappuzha', stop: 'Thakazhy bus stop', name: tx(t.name), note: `Leaves Thiruvalla at ${id.slice(6)} · approx. time at Thakazhy (about 30 min later)` });
   } else if (id === 'b-ers-1005') {
     Object.assign(en, { from: 'Ernakulam', to: 'Chengannur / Edathua', stop: 'Thakazhy bus stop', note: 'Leaves Ernakulam at 10:05 · Thakazhy 12:50 · 2 h 45 min' });
   } else if (id === 'b-tzy-0500') {
