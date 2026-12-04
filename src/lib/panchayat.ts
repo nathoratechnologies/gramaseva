@@ -4,9 +4,12 @@ import type { Village } from '../types';
 // Several village records can belong to one panchayat (or be accidental duplicates):
 // they are grouped by district + panchayat name.
 
-const norm = (s: string) => s.toLowerCase()
+export const norm = (s: string) => s.toLowerCase()
   .replace(/ഗ്രാമ\s*പഞ്ചായത്ത്|ഗ്രാമപഞ്ചായത്ത്|പഞ്ചായത്ത്|പഞ്ചായത്|grama\s*panchayath?|panchayath?|gram\s*panchayat|ജില്ല|district/g, '')
-  .replace(/[\s.\-_,()]+/g, '');
+  .replace(/[\s.\-_,()]+/g, '')
+  // Malayalam is typed in several ways: the same word must give the same key.
+  .replace(/[\u200b-\u200d\u0d4d]/g, '')
+  .replace(/[ൻൺർൽൾ]/g, (c) => ({ ൻ: 'ന', ൺ: 'ണ', ർ: 'ര', ൽ: 'ല', ൾ: 'ള' })[c]!);
 
 export const panchayatKey = (v: Pick<Village, 'district' | 'panchayat'>) => norm(v.district) + '|' + norm(v.panchayat);
 
@@ -35,7 +38,8 @@ export function groupPanchayats(villages: Village[]): Panchayat[] {
 /** "തകഴി ഗ്രാമപഞ്ചായത്ത്" style label. */
 export function panchayatName(v: Village, lang: 'ml' | 'en') {
   if (lang === 'ml') return v.panchayat || v.name;
-  const p = v.panchayat && /[a-z]/i.test(v.panchayat) ? v.panchayat : `${v.nameEn} Panchayat`;
+  const kind = v.code?.[0] === 'M' ? 'Municipality' : v.code?.[0] === 'C' ? 'Corporation' : 'Panchayat';
+  const p = v.panchayat && /[a-z]/i.test(v.panchayat) ? v.panchayat : `${v.nameEn} ${kind}`;
   return p;
 }
 
@@ -67,5 +71,5 @@ export const sortedWards = (v: V2 | null | undefined, lang: 'ml' | 'en'): Ward[]
 
 export function roleLabel(role: string, lang: 'ml' | 'en'): string {
   if (lang === 'en' || role === 'Member') return role;
-  return ({ President: 'പ്രസിഡന്റ്', 'Vice President': 'വൈസ് പ്രസിഡന്റ്', 'Standing Committee Chairman': 'സ്റ്റാൻഡിംഗ് കമ്മിറ്റി ചെയർപേഴ്സൺ' } as Record<string, string>)[role] ?? role;
+  return ({ President: 'പ്രസിഡന്റ്', 'Vice President': 'വൈസ് പ്രസിഡന്റ്', Chairperson: 'ചെയർപേഴ്സൺ', 'Deputy Chairperson': 'ഡെപ്യൂട്ടി ചെയർപേഴ്സൺ', Mayor: 'മേയർ', 'Deputy Mayor': 'ഡെപ്യൂട്ടി മേയർ', 'Standing Committee Chairman': 'സ്റ്റാൻഡിംഗ് കമ്മിറ്റി ചെയർപേഴ്സൺ' } as Record<string, string>)[role] ?? role;
 }

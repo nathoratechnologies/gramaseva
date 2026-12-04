@@ -63,10 +63,10 @@ export function NearbyPlaces({ kind, skip = [] }: { kind: PlaceKind; skip?: stri
               <span className="muted small"><span className="num">{p.km < 10 ? p.km.toFixed(1) : Math.round(p.km)} km</span> {L('അകലെ', 'away')}</span>
               <span className="row" style={{ gap: 16, marginTop: 4 }}>
                 <a className="link small" href={`https://www.google.com/maps/search/${encodeURIComponent(find)}/@${p.lat},${p.lng},16z`} target="_blank" rel="noreferrer"><MapPin size={13} aria-hidden /> Google Maps</a>
-                {kind === 'train'
-                  ? <a className="link small" href={`https://www.google.com/search?q=${encodeURIComponent(`${find} train time table`)}`} target="_blank" rel="noreferrer">🕒 {L('ട്രെയിൻ സമയം', 'Train times')}</a>
+                {kind === 'train' ? null
                   : <a className="link small" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`} target="_blank" rel="noreferrer"><Navigation size={13} aria-hidden /> {L('വഴി', 'Directions')}</a>}
               </span>
+              {kind === 'train' && <StationTrains code={p.code} find={find} />}
             </span>
             <CallButton phone={p.phone} />
           </div>
@@ -77,6 +77,19 @@ export function NearbyPlaces({ kind, skip = [] }: { kind: PlaceKind; skip?: stri
       <a className="btn block outline" href={`https://www.google.com/maps/search/${encodeURIComponent(info.google)}/@${at.lat},${at.lng},14z`} target="_blank" rel="noreferrer"><MapPin size={18} aria-hidden /> {L('Google Maps-ൽ എല്ലാം കാണുക', 'See all on Google Maps')}</a>
       <p className="muted small center">{L('വിവരങ്ങൾ', 'Data')}: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></p>
     </>
+  );
+}
+
+/** Trains of one station: live board and the full timetable, always current because they open on the train sites. */
+function StationTrains({ code, find }: { code?: string; find: string }) {
+  const { L } = useApp();
+  const go = { target: '_blank', rel: 'noreferrer' };
+  if (!code) return <a className="btn sm" style={{ marginTop: 8 }} href={`https://www.google.com/search?q=${encodeURIComponent(`${find} train time table`)}`} {...go}>🕒 {L('ട്രെയിനും സമയവും', 'Trains and times')}</a>;
+  return (
+    <span className="stack" style={{ gap: 8, marginTop: 8 }}>
+      <a className="btn sm" href={`https://etrain.info/in?STATION=${code}`} {...go}>🕒 {L('എല്ലാ ട്രെയിനും സമയവും', 'All trains and times')}</a>
+      <a className="btn sm outline" href={`https://erail.in/station-live/${code}`} {...go}>🔴 {L('ഇപ്പോൾ വരുന്ന ട്രെയിനുകൾ', 'Trains arriving now')}</a>
+    </span>
   );
 }
 

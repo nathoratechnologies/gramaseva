@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HashRouter, MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { useApp } from './lib/app';
+import { useApp, useWards } from './lib/app';
 import { LoadError } from './components/ui';
 import { DriverLive } from './components/DriverLive';
 import { resetDemo } from './data/demo';
@@ -38,6 +38,7 @@ function Onboarding() {
   const nav = useNavigate();
   const [consent, setConsent] = useState<Consent | null>(null);
   const [villageId, setVillageId] = useState<string | undefined>(undefined);
+  useWards(villageId);
   if (!authUser) return null;
   if (!consent) return <ConsentStep onDone={setConsent} />;
   if (villageId === undefined) return <VillageStep onDone={(v) => setVillageId(v?.id ?? '')} />;

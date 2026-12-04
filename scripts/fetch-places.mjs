@@ -49,7 +49,7 @@ for (const [kind, filters] of Object.entries(KINDS)) {
     if (seen.has(key)) continue;
     seen.add(key);
     const phone = (t.phone || t['contact:phone'] || t['contact:mobile'] || '').split(/[;,/]/)[0].trim();
-    const row = [kind, +lat.toFixed(5), +lng.toFixed(5), en.trim(), ml.trim(), phone];
+    const row = [kind, +lat.toFixed(5), +lng.toFixed(5), en.trim(), ml.trim(), phone, kind === 'train' ? t.ref ?? t['railway:ref'] ?? '' : ''];
     while (row.at(-1) === '') row.pop();
     if (kind === 'train') trains.push(row);
     else (tiles[`${Math.floor(lat / TILE)}_${Math.floor(lng / TILE)}`] ??= []).push(row);

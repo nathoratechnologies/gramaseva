@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Home as HomeIcon, MapPin, Navigation, Search, Users } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
 import { getPosition, reverseGeocode, type Place } from '../lib/geo';
-import { panchayatKey, panchayatName, roleLabel, sortedWards, wardLabel, type Panchayat } from '../lib/panchayat';
+import { norm, panchayatKey, panchayatName, roleLabel, sortedWards, wardLabel, type Panchayat } from '../lib/panchayat';
 import { km, mapsEmbed, mapsLink } from '../lib/util';
 import { Avatar, CallButton, CatIcon, Empty, Loading, Screen } from '../components/ui';
 import { CAT_LABEL, isFree } from '../lib/util';
@@ -15,7 +15,10 @@ export async function locatePanchayat(panchayats: Panchayat[]): Promise<{ found:
   const place = await reverseGeocode(here.lat, here.lng).catch(() => null);
   if (place?.panchayat && place.district) {
     const k = panchayatKey({ district: place.district, panchayat: place.panchayat });
-    const byName = panchayats.find((p) => p.key === k);
+    // Several panchayats in Kerala share a name: it must also be nearby.
+    const same = [norm(place.panchayat), norm(place.panchayatEn)].filter(Boolean);
+    const byName = panchayats.find((p) => p.key === k)
+      ?? panchayats.find((p) => km(here, p.main) <= 20 && [p.main.name, p.main.nameEn, p.main.panchayat].some((n) => same.includes(norm(n))));
     if (byName) return { found: byName, place };
   }
   const near = panchayats
@@ -28,16 +31,22 @@ export async function locatePanchayat(panchayats: Panchayat[]): Promise<{ found:
 
 /** Search + district filter + location, used both to browse and to set the home panchayat. */
 export function PanchayatChooser({ selected, onPick, onNotFound }: { selected?: string | null; onPick: (p: Panchayat) => void; onNotFound?: (place: Place) => void }) {
-  const { panchayats, lang, L, toast } = useApp();
+  const { panchayats, view, homeVillage, lang, L, toast } = useApp();
+  const [max, setMax] = useState(30);
+  const near = homeVillage ?? view?.main ?? null;
   const [q, setQ] = useState('');
   const [district, setDistrict] = useState('all');
   const [locating, setLocating] = useState(false);
   const districts = [...new Set(panchayats.map((p) => p.district))];
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return panchayats.filter((p) => (district === 'all' || p.district === district)
-      && (!t || [p.main.name, p.main.nameEn, p.main.panchayat, p.district].some((s) => s?.toLowerCase().includes(t))));
-  }, [panchayats, q, district]);
+    const n = norm(t);
+    const hit = panchayats.filter((p) => (district === 'all' || p.district === district)
+      && (!t || [p.main.name, p.main.nameEn, p.main.panchayat, p.district].some((s) => s && (s.toLowerCase().includes(t) || (!!n && norm(s).includes(n))))));
+    // Closest to home first, or names starting with what was typed.
+    if (t) return hit.sort((a, b) => Number(norm(b.main.name).startsWith(n) || norm(b.main.nameEn).startsWith(n)) - Number(norm(a.main.name).startsWith(n) || norm(a.main.nameEn).startsWith(n)));
+    return near && (near.lat || near.lng) ? hit.sort((a, b) => km(near, a.main) - km(near, b.main)) : hit;
+  }, [panchayats, q, district, near]);
 
   async function locate() {
     setLocating(true);
@@ -69,17 +78,18 @@ export function PanchayatChooser({ selected, onPick, onNotFound }: { selected?: 
           {districts.map((d) => <button key={d} className={'chip' + (district === d ? ' on' : '')} onClick={() => setDistrict(d)}>{d}</button>)}
         </div>
       )}
-      {list.map((p) => (
+      {list.slice(0, max).map((p) => (
         <button key={p.key} className="card tap" disabled={p.main.status !== 'live'} onClick={() => onPick(p)}
           style={{ outline: selected === p.key ? '2px solid var(--green)' : undefined, opacity: p.main.status === 'live' ? 1 : 0.6 }}>
           <MapPin size={22} color={p.main.status === 'live' ? 'var(--green)' : 'var(--grey)'} aria-hidden />
           <span className="stack grow" style={{ textAlign: 'left' }}>
             <b>{panchayatName(p.main, lang)}</b>
-            <span className="muted small">{p.district}{p.main.wards?.length ? ` · ${p.main.wards.length} ${L('വാർഡുകൾ', 'wards')}` : ''}</span>
+            <span className="muted small">{p.district}{(p.main.wards?.length || p.main.wardCount) ? ` · ${p.main.wards?.length || p.main.wardCount} ${L('വാർഡുകൾ', 'wards')}` : ''}</span>
           </span>
           {p.main.status === 'live' ? <span className="badge">{L('ലഭ്യം', 'Live')}</span> : <span className="badge grey">{L('ഉടൻ വരുന്നു', 'Coming soon')}</span>}
         </button>
       ))}
+      {list.length > max && <button className="btn block outline" onClick={() => setMax(max + 60)}>{L('കൂടുതൽ കാണിക്കുക', 'Show more')} ({list.length - max})</button>}
       {list.length === 0 && <p className="muted center">{L('ഒന്നും കിട്ടിയില്ല.', 'Nothing found.')}</p>}
     </>
   );
@@ -155,7 +165,8 @@ export function PanchayatPeople() {
 /** Ward list with the elected members. */
 export function WardList() {
   const { village, lang, L } = useApp();
-  const wards = sortedWards(village, lang);
+  // Official lists have real ward numbers: show them in that order.
+  const wards = village?.official ? village.wards ?? [] : sortedWards(village, lang);
   const [sel, setSel] = useState<number | null>(null);
   const area = village ? `${village.nameEn || village.name}, ${village.district}, Kerala` : '';
   const wardQ = (w: { nameEn: string }) => `${w.nameEn}, ${area}`;
@@ -175,7 +186,7 @@ export function WardList() {
       )}
       {wards.map((w) => (
         <div key={w.no} className="card" onClick={() => setSel(w.no)} style={{ cursor: 'pointer', outline: sel === w.no ? '2px solid var(--green)' : undefined }}>
-          <span className="avatar" style={{ background: 'var(--green-soft)', color: 'var(--green-dark)', fontWeight: 700 }}>{(lang === 'ml' ? w.name : w.nameEn).slice(0, 1)}</span>
+          <span className="avatar" style={{ background: 'var(--green-soft)', color: 'var(--green-dark)', fontWeight: 700 }}>{village?.official ? w.no : (lang === 'ml' ? w.name : w.nameEn).slice(0, 1)}</span>
           <span className="stack grow">
             <b>{lang === 'ml' ? w.name : w.nameEn}</b>
             <span className="muted small">{w.member}{w.role !== 'Member' ? ` · ${roleLabel(w.role, lang)}` : ''}</span>
@@ -183,6 +194,7 @@ export function WardList() {
           <MapPin size={20} color="var(--green)" aria-label={L('മാപ്പിൽ കാണുക', 'Show on map')} />
         </div>
       ))}
+      {village?.official && <p className="muted small center">{L('2025-ൽ തിരഞ്ഞെടുക്കപ്പെട്ട മെമ്പർമാർ · സംസ്ഥാന തിരഞ്ഞെടുപ്പ് കമ്മീഷൻ', 'Members elected in 2025 · State Election Commission, Kerala')}</p>}
       {wards.length === 0 && <Empty text={L('ഈ പഞ്ചായത്തിന്റെ വാർഡ് ലിസ്റ്റ് ഇതുവരെ ചേർത്തിട്ടില്ല.', "This panchayat's ward list hasn't been added yet.")} />}
     </Screen>
   );

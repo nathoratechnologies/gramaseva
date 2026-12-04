@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Api, AuthUser } from '../data/api';
-import type { Lang, Provider, UserProfile, Village } from '../types';
+import type { Lang, Provider, UserProfile, Village, Ward } from '../types';
 import { withBuiltin } from '../data/builtin';
+import { districtWards, withKerala } from '../data/kerala';
 import { hasPoint, km } from './util';
 import { OWNER_EMAILS } from './owner';
 import { groupPanchayats, panchayatKey, type Panchayat } from './panchayat';
@@ -35,6 +36,8 @@ interface AppState {
   refresh: () => Promise<void>;
   L: (ml: string, en: string) => string;
   pair: (p: [string, string]) => string;
+  /** Load the ward list of this panchayat (it then appears in villages). */
+  needWards: (villageId: string) => void;
   toast: (msg: string) => void;
   toastMsg: string | null;
 }
@@ -58,7 +61,17 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
   const loadNo = useRef(0);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [provider, setProvider] = useState<Provider | null>(null);
-  const [villages, setVillages] = useState<Village[]>([]);
+  const [baseVillages, setVillages] = useState<Village[]>([]);
+  const [wards, setWards] = useState<Record<string, Ward[]>>({}); // by panchayat code
+  const wardFiles = useRef(new Set<string>());
+  const villages = useMemo(() => baseVillages.map((v) => (v.code && !v.wards?.length && wards[v.code]?.length ? { ...v, wards: wards[v.code], official: true } : v)), [baseVillages, wards]);
+  const needWards = useCallback((id: string) => {
+    const code = baseVillages.find((v) => v.id === id)?.code;
+    const d = code?.slice(1, 3);
+    if (!code || !d || wardFiles.current.has(d)) return;
+    wardFiles.current.add(d);
+    districtWards(code).then((w) => setWards((x) => ({ ...x, ...w }))).catch((e) => { console.error(e); wardFiles.current.delete(d); });
+  }, [baseVillages]);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [viewKey, setViewKey] = useState<string | null>(() => { try { return localStorage.getItem('gs-view'); } catch { return null; } });
   const setView = useCallback((k: string | null) => {
@@ -73,7 +86,7 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
 
   const loadFor = useCallback(async (u: AppState['authUser']) => {
     const [vs, p, pr] = await Promise.all([
-      api.listVillages().catch(() => [] as Village[]).then(withBuiltin),
+      api.listVillages().catch(() => [] as Village[]).then(withBuiltin).then(withKerala),
       u ? api.getProfile(u.uid) : Promise.resolve(null),
       u ? api.getProvider(u.uid).catch(() => null) : Promise.resolve(null),
     ]);
@@ -110,6 +123,9 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
   const homeVillage = villages.find((v) => v.id === profile?.villageId) ?? null;
   const homeKey = homeVillage ? panchayatKey(homeVillage) : null;
   const view = panchayats.find((p) => p.key === viewKey) ?? panchayats.find((p) => p.key === homeKey) ?? null;
+  // The wards of my panchayat and the one being looked at load by themselves.
+  const viewId = view?.main.id, homeId = homeVillage?.id;
+  useEffect(() => { if (homeId) needWards(homeId); if (viewId) needWards(viewId); }, [needWards, homeId, viewId]);
   const reachIds = useMemo(() => {
     if (!view) return [];
     if (!hasPoint(view.main)) return view.ids;
@@ -125,11 +141,11 @@ export function AppProvider({ api, children }: { api: Api; children: ReactNode }
     api, lang, setLang, authUser, authReady, loadFailed, retryLoad, profile, provider, villages,
     panchayats, view, village: view?.main ?? null, viewIds: view?.ids ?? [], reachIds, homeVillage,
     isHomeView: !!view && view.key === homeKey, setView,
-    refresh,
+    refresh, needWards,
     L: (ml, en) => (lang === 'ml' ? ml : en),
     pair: (p) => (lang === 'ml' ? p[0] : p[1]),
     toast, toastMsg,
-  }), [api, lang, setLang, authUser, authReady, loadFailed, retryLoad, profile, provider, villages, panchayats, view, reachIds, homeVillage, homeKey, setView, refresh, toast, toastMsg]);
+  }), [api, lang, setLang, authUser, authReady, loadFailed, retryLoad, profile, provider, villages, panchayats, view, reachIds, homeVillage, homeKey, setView, refresh, needWards, toast, toastMsg]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -141,6 +157,12 @@ export function useApp() {
 }
 
 /** Load async data for a screen; returns [data, reload]. */
+/** Ward list of a panchayat being chosen in a form. */
+export function useWards(villageId?: string | null) {
+  const { needWards } = useApp();
+  useEffect(() => { if (villageId) needWards(villageId); }, [needWards, villageId]);
+}
+
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [T | undefined, () => void, boolean] {
   const [data, setData] = useState<T>();
   const [error, setError] = useState(false);

@@ -3,8 +3,8 @@ import { km } from './util';
 // Schools, hospitals, offices, stations and stops of all Kerala, from OpenStreetMap (free).
 // The files in public/places/ are made by scripts/fetch-places.mjs.
 export type PlaceKind = 'hospital' | 'school' | 'office' | 'bus' | 'boat' | 'train';
-export interface NearPlace { lat: number; lng: number; en: string; ml: string; phone: string; km: number }
-type Row = [PlaceKind, number, number, string?, string?, string?];
+export interface NearPlace { lat: number; lng: number; en: string; ml: string; phone: string; km: number; code?: string }
+type Row = [PlaceKind, number, number, string?, string?, string?, string?];
 
 const TILE = 0.2; // degrees; keep in step with scripts/fetch-places.mjs
 const files = new Map<string, Promise<Row[]>>();
@@ -32,7 +32,7 @@ export async function nearbyPlaces(kind: PlaceKind, at: { lat: number; lng: numb
   }
   const rows = (await Promise.all(names.map(file))).flat();
   return rows.filter((r) => r[0] === kind)
-    .map(([, lat, lng, en = '', ml = '', phone = '']) => ({ lat, lng, en, ml, phone, km: km(at, { lat, lng }) }))
+    .map(([, lat, lng, en = '', ml = '', phone = '', code]) => ({ lat, lng, en, ml, phone, code, km: km(at, { lat, lng }) }))
     .filter((p) => p.km <= maxKm)
     .sort((a, b) => a.km - b.km);
 }

@@ -6,7 +6,7 @@ import { FileSpreadsheet, MessageSquareWarning, ArrowLeft, BadgeCheck, Home, Key
 import { isOwner } from '../lib/owner';
 import { sortedWards, wardLabel } from '../lib/panchayat';
 import { jobName, telHref } from '../lib/util';
-import { useApp, useLoad } from '../lib/app';
+import { useApp, useLoad, useWards } from '../lib/app';
 import { getPosition, reverseGeocode } from '../lib/geo';
 import { Avatar } from '../components/ui';
 import { NEWS_LABEL, prettyPhone, rateText, rating, timeAgo } from '../lib/util';
@@ -212,6 +212,7 @@ function ProvidersAdmin({ villageId }: { villageId: string }) {
 
 function NewsAdmin({ villageId }: { villageId: string }) {
   const { api, profile, villages, L, lang, pair, toast } = useApp();
+  useWards(villageId);
   const wards = sortedWards(villages.find((v) => v.id === villageId), lang);
   const [ward, setWard] = useState('');
   const [list, reload] = useLoad(() => api.listNews(villageId, { includePending: true }), [villageId]);
@@ -324,7 +325,9 @@ function VillagesAdmin() {
   }
   async function save() {
     const id = v.id || v.nameEn.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    await api.saveVillage({ ...v, id, lat: Number(v.lat), lng: Number(v.lng) });
+    const { code: _c, wardCount: _n, auto: _a, official, wards, ...own } = v; // filled in by the app, not saved
+    void _c; void _n; void _a;
+    await api.saveVillage({ ...own, ...(wards && !official ? { wards } : {}), id, lat: Number(v.lat), lng: Number(v.lng) });
     await refresh();
     setV(blank);
     toast(L('വില്ലേജ് സേവ് ചെയ്തു', 'Village saved'));
@@ -355,7 +358,7 @@ function VillagesAdmin() {
           </div>
         </Panel>
         <Panel title={L('എല്ലാ വില്ലേജുകളും', 'All villages')}>
-          {villages.map((x) => (
+          {villages.filter((x) => !x.auto).map((x) => (
             <div key={x.id} className="item">
               <MapPin size={20} color={x.status === 'live' ? 'var(--green)' : 'var(--grey)'} aria-hidden />
               <span className="stack grow"><b>{x.name} · {x.nameEn}</b><span className="muted small">{x.panchayat}, {x.district}</span></span>
@@ -491,6 +494,7 @@ function StaffLoginPanel({ onDone }: { onDone: () => void }) {
   const [vid, setVid] = useState(villages[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState<{ username: string; password: string; name: string } | null>(null);
+  useWards(vid);
   const wards = sortedWards(villages.find((v) => v.id === vid), lang);
   const digits = f.phone.replace(/\D/g, '').slice(-10);
   const uname = f.username.trim().toLowerCase();
@@ -554,6 +558,7 @@ function HeadTeam({ villageId }: { villageId: string }) {
   const { api, profile, villages, L, lang, toast } = useApp();
   const [reqs, reloadReqs] = useLoad(() => api.listRoleRequests(villageId), [villageId]);
   const [team, reloadTeam] = useLoad(() => api.listCoordinators(villageId), [villageId]);
+  useWards(villageId);
   const village = villages.find((v) => v.id === villageId);
   async function decide(r: RoleRequest, ok: boolean) {
     if (ok && !callFirst(r, L)) return;
