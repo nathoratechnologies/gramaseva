@@ -19,7 +19,7 @@
   <path d="M150 272 L275 170 L400 272Z" fill="url(#roof)" stroke="#e65100" stroke-width="6" stroke-linejoin="round"/>
   <rect x="236" y="330" width="58" height="82" rx="8" fill="#2e7d32"/><circle cx="283" cy="372" r="5" fill="#ffd54f"/>
   <rect x="186" y="294" width="40" height="40" rx="6" fill="#e3f2fd"/>
-  <path d="M206 301 v26 M193 314 h26" stroke="#e53935" stroke-width="9" stroke-linecap="round"/>
+  <path d="M194 327 C188 307 200 298 219 300 C222 319 212 330 194 327Z" fill="#43a047"/><path d="M193 329 L210 309" stroke="#1b5e20" stroke-width="3" stroke-linecap="round"/>
   <rect x="324" y="294" width="40" height="40" rx="6" fill="#e3f2fd"/>
   <g transform="rotate(-45 344 314)"><rect x="339" y="302" width="10" height="28" rx="4" fill="#546e7a"/><circle cx="344" cy="302" r="9" fill="#546e7a"/><rect x="341" y="291" width="6" height="11" fill="#e3f2fd"/></g>
   <!-- location pin on the roof -->
