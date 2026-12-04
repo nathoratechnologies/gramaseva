@@ -286,7 +286,7 @@ export function Timings() {
         ))}
       </div>
       {village && <p className="muted small">{panchayatName(village, lang)} · <Link className="link" to="/panchayats">{L('മാറ്റുക', 'Change')}</Link></p>}
-      {mode === 'train' && <NearbyPlaces key={mode} kind={mode} />}
+      {mode !== 'boat' && <NearbyPlaces key={mode} kind={mode} times={mode === 'bus' ? ofMode : undefined} />}
       {mode !== 'boat' && <TransitSearch />}
       {stops.length > 1 && (
         <select className="input" aria-label={L('സ്റ്റോപ്പ്', 'Stop')} value={stop} onChange={(e) => setStop(e.target.value)}>
@@ -325,7 +325,7 @@ export function Timings() {
       {canAdd && <button className="btn block" onClick={() => nav(`/timings/new?mode=${mode}`)}><Plus size={20} /> {L(`${m.label[0]} സമയം ചേർക്കുക`, `Add ${m.label[1].toLowerCase()} time`)}</button>}
       {!canAdd && mode === 'boat' && <p className="muted small center">{L('ബോട്ട് സമയങ്ങൾ വാർഡ് മെമ്പർ / admin ആണ് ചേർക്കുന്നത്.', 'Boat times are added by your ward member / admin.')}</p>}
       <p className="muted small center">{L('സമയം മാറാം. യാത്രയ്ക്ക് മുമ്പ് ഉറപ്പാക്കുക.', 'Times can change. Please confirm before you travel.')}</p>
-      {mode !== 'train' && <NearbyPlaces key={mode} kind={mode} />}
+      {mode === 'boat' && <NearbyPlaces key={mode} kind={mode} />}
     </Screen>
   );
 }
@@ -338,7 +338,7 @@ export function TimingForm() {
   const nav = useNavigate();
   const [name, setName] = useState('');
   const [number, setNumber] = useState('');
-  const [stop, setStop] = useState('');
+  const [stop, setStop] = useState(params.get('stop') ?? '');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [time, setTime] = useState('');
