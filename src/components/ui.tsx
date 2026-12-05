@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Armchair, Briefcase, BusFront, Croissant, Footprints, Gem, Pencil, Pill, Sailboat, Shirt, ShoppingBag, ShoppingCart, Smartphone, Store, Truck, UtensilsCrossed, Wrench, Bus, Car, CarTaxiFront, ClipboardList, Droplet, Flame, Flower2, Hammer, House, Landmark,
-  MessageCircle, PartyPopper, Phone, Sprout, Star, TreePalm, User, Wheat, Zap, ZapOff, type LucideIcon,
+  MessageCircle, PartyPopper, Phone, Sprout, Star, TreePalm, User, Wheat, Zap, ZapOff, Tag, type LucideIcon,
 } from 'lucide-react';
 import { useApp } from '../lib/app';
 import type { Category, NewsCat } from '../types';
@@ -113,6 +113,7 @@ export function BottomNav({ badge = 0 }: { badge?: number }) {
   const items: [string, LucideIcon, string][] = [
     ['/', House, L('ഹോം', 'Home')],
     ['/store', Store, L('കട', 'Shop')],
+    ['/market', Tag, L('വാങ്ങാം വിൽക്കാം', 'Buy & sell')],
     ['/orders', ClipboardList, L('ഓർഡറുകൾ', 'Orders')],
     ['/profile', User, L('ഞാൻ', 'Me')],
   ];
