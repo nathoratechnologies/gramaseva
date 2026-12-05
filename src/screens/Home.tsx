@@ -119,7 +119,7 @@ export function Home() {
           <span className="qic" style={{ background: '#e6f4ea', color: '#1b7a3a', width: 44, height: 44 }}><ShoppingBasket size={22} aria-hidden /></span>
           <span className="grow stack" style={{ gap: 0 }}>
             <b>{L('വാങ്ങാം · വിൽക്കാം · വാടക', 'Buy · Sell · Rent')}</b>
-            <span className="muted small">{L('പാൽ, മുട്ട, പച്ചക്കറി, വാടക സാധനങ്ങൾ…', 'Milk, eggs, vegetables, rental items…')}</span>
+            <span className="muted small">{L('വീട്, സ്ഥലം, കാർ, ബൈക്ക്, മൊബൈൽ, പാൽ, പച്ചക്കറി…', 'House, land, car, bike, mobile, milk, vegetables…')}</span>
           </span>
           <ChevronRight size={22} color="var(--grey)" aria-hidden />
         </Link>

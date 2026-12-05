@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Camera, Copy, Megaphone, Pencil, Phone, Plus, ShoppingBasket, Trash2, Wallet } from 'lucide-react';
+import { Camera, Copy, Megaphone, Pencil, Phone, Plus, Search, ShoppingBasket, Trash2, Wallet, X } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
 import { CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { sortedWards, wardLabel } from '../lib/panchayat';
@@ -13,18 +13,66 @@ import { NearTag, PinOnlyChip, StatStars, useNear } from '../components/near';
 import { nearFirst } from '../lib/pincode';
 import type { RatingStat } from '../types';
 import {
-  DEFAULT_PAY, LISTING_CATS, LISTING_KINDS, WEEK, boyActive, sellerActive,
+  BIG_CATS, DEFAULT_PAY, LISTING_CATS, LISTING_KINDS, isBig, WEEK, boyActive, sellerActive,
   type Ad, type Listing, type ListingCat, type ListingKind, type Payment, type Seller,
 } from '../types';
 
 export const ITEM_LABEL: Record<ListingCat, [string, string, string]> = {
+  property: ['വീട് / സ്ഥലം', 'House / land', '🏠'], car: ['കാർ / ജീപ്പ്', 'Car / jeep', '🚗'], bike: ['ബൈക്ക് / സ്കൂട്ടർ', 'Bike / scooter', '🏍️'],
+  mobile: ['മൊബൈൽ ഫോൺ', 'Mobile phone', '📱'], electronics: ['ടിവി / ഫ്രിഡ്ജ് / ലാപ്ടോപ്പ്', 'TV / fridge / laptop', '📺'], furniture: ['ഫർണിച്ചർ', 'Furniture', '🛋️'],
   milk: ['പാൽ', 'Milk', '🥛'], egg: ['മുട്ട', 'Eggs', '🥚'], vegetable: ['പച്ചക്കറി', 'Vegetables', '🥬'], fruit: ['പഴങ്ങൾ', 'Fruits', '🍌'],
   fish: ['മീൻ', 'Fish', '🐟'], meat: ['കോഴി / ഇറച്ചി', 'Chicken / meat', '🍗'], homefood: ['വീട്ടു ഭക്ഷണം / പലഹാരം', 'Home food / snacks', '🍱'],
   plants: ['ചെടി / തൈ', 'Plants / saplings', '🌱'], animals: ['പശു / ആട് / കോഴി', 'Cattle / goats / hens', '🐄'],
   rental: ['വാടക സാധനങ്ങൾ', 'Rental items', '🪑'], used: ['പഴയ സാധനങ്ങൾ', 'Used items', '♻️'], itemother: ['മറ്റുള്ളവ', 'Others', '📦'],
 };
 export const KIND_LABEL: Record<ListingKind, [string, string]> = { sell: ['വിൽക്കാൻ', 'For sale'], rent: ['വാടകയ്ക്ക്', 'For rent'], buy: ['വാങ്ങാൻ വേണം', 'Wanted'] };
-const UNITS: [string, string][] = [['ലിറ്റർ', 'litre'], ['കിലോ', 'kg'], ['എണ്ണം', 'piece'], ['ഡസൻ', 'dozen'], ['ദിവസം', 'day'], ['മണിക്കൂർ', 'hour'], ['പാക്കറ്റ്', 'packet']];
+type Spec = { k: string; ml: string; en: string; opts?: [string, string][]; num?: boolean; ph?: string };
+const YEAR: Spec = { k: 'year', ml: 'വർഷം (മോഡൽ)', en: 'Year (model)', num: true, ph: '2019' };
+const FUEL: Spec = { k: 'fuel', ml: 'ഇന്ധനം', en: 'Fuel', opts: [['പെട്രോൾ', 'Petrol'], ['ഡീസൽ', 'Diesel'], ['CNG', 'CNG'], ['ഇലക്ട്രിക്', 'Electric']] };
+const KM: Spec = { k: 'km', ml: 'ഓടിയ km', en: 'Km driven', num: true, ph: '45000' };
+const OWNERS: Spec = { k: 'owners', ml: 'എത്രാമത്തെ ഉടമ', en: 'Owner no.', opts: [['ഒന്നാം ഉടമ', '1st owner'], ['രണ്ടാം ഉടമ', '2nd owner'], ['മൂന്നോ അതിലധികമോ', '3rd or more']] };
+const STATE: Spec = { k: 'state', ml: 'അവസ്ഥ', en: 'Condition', opts: [['പുതിയത്', 'New'], ['നല്ലത്', 'Good'], ['ശരാശരി', 'Fair'], ['റിപ്പയർ വേണം', 'Needs repair']] };
+/** What people ask about each big thing. */
+export const SPECS: Partial<Record<ListingCat, Spec[]>> = {
+  property: [
+    { k: 'type', ml: 'തരം', en: 'Type', opts: [['സ്ഥലം', 'Land'], ['വീട്', 'House'], ['ഫ്ലാറ്റ്', 'Flat'], ['കട / ഓഫീസ്', 'Shop / office'], ['റൂം / ഹോസ്റ്റൽ', 'Room / hostel'], ['തോട്ടം / വയൽ', 'Farm / paddy']] },
+    { k: 'land', ml: 'സ്ഥലം (സെന്റ്)', en: 'Land (cents)', num: true, ph: '10' },
+    { k: 'sqft', ml: 'വീടിന്റെ വലിപ്പം (sq ft)', en: 'Built area (sq ft)', num: true, ph: '1200' },
+    { k: 'bed', ml: 'കിടപ്പുമുറി', en: 'Bedrooms', opts: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5+', '5+']] },
+    { k: 'road', ml: 'വഴി', en: 'Road', opts: [['കാർ പോകും', 'Car road'], ['ഓട്ടോ പോകും', 'Auto road'], ['നടവഴി', 'Footpath']] },
+  ],
+  car: [YEAR, FUEL, KM, OWNERS, { k: 'gear', ml: 'ഗിയർ', en: 'Gear', opts: [['മാനുവൽ', 'Manual'], ['ഓട്ടോമാറ്റിക്', 'Automatic']] }],
+  bike: [YEAR, KM, OWNERS, { ...FUEL, opts: [['പെട്രോൾ', 'Petrol'], ['ഇലക്ട്രിക്', 'Electric']] }],
+  mobile: [{ k: 'age', ml: 'എത്ര പഴക്കം', en: 'How old', opts: [['പുതിയത് (box)', 'New (boxed)'], ['1 വർഷത്തിൽ താഴെ', 'Under 1 year'], ['1–2 വർഷം', '1–2 years'], ['2 വർഷത്തിൽ കൂടുതൽ', 'Over 2 years']] },
+    { k: 'ram', ml: 'RAM / Storage', en: 'RAM / storage', ph: '6GB / 128GB' }, { k: 'bill', ml: 'ബിൽ / box ഉണ്ടോ', en: 'Bill / box', opts: [['ബില്ലും boxഉം ഉണ്ട്', 'Bill and box'], ['ബിൽ മാത്രം', 'Bill only'], ['ഇല്ല', 'None']] }, STATE],
+  electronics: [YEAR, STATE],
+  furniture: [STATE],
+};
+const specText = (s: Spec, v: string, lang: 'ml' | 'en') => {
+  const o = s.opts?.find((x) => x[0] === v || x[1] === v);
+  const t = o ? (lang === 'ml' ? o[0] : o[1]) : v;
+  return s.k === 'km' ? `${Number(v).toLocaleString('en-IN')} km` : s.k === 'land' ? `${t} ${lang === 'ml' ? 'സെന്റ്' : 'cents'}` : s.k === 'sqft' ? `${t} sq ft` : s.k === 'bed' ? `${t} ${lang === 'ml' ? 'കിടപ്പുമുറി' : 'bedroom'}` : t;
+};
+/** The details of a big thing, as small tags. */
+export function Specs({ l, lang }: { l: Pick<Listing, 'category' | 'specs'>; lang: 'ml' | 'en' }) {
+  const list = (SPECS[l.category] ?? []).filter((s) => l.specs?.[s.k]);
+  if (!list.length) return null;
+  return <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>{list.map((s) => <span key={s.k} className="badge grey">{specText(s, l.specs![s.k], lang)}</span>)}</span>;
+}
+/** All photos of an item, side by side (shown when it has more than one). */
+export function Photos({ l }: { l: Pick<Listing, 'photo' | 'photos' | 'title'> }) {
+  const all = [l.photo, ...(l.photos ?? [])].filter(Boolean) as string[];
+  if (all.length < 2) return null;
+  const st: CSSProperties = { width: '80%', maxWidth: 320, aspectRatio: '4 / 3' };
+  return (
+    <div className="row nowrap" style={{ gap: 6, overflowX: 'auto', scrollSnapType: 'x mandatory' }}>
+      {all.map((p, i) => <img key={i} src={p} alt={`${l.title} ${i + 1}`} style={{ ...st, objectFit: 'cover', borderRadius: 12, flex: 'none', scrollSnapAlign: 'start' }} />)}
+    </div>
+  );
+}
+const lakh = (n: number, L: (a: string, b: string) => string) =>
+  n >= 1e7 ? `₹${+(n / 1e7).toFixed(2)} ${L('കോടി', 'crore')}` : `₹${+(n / 1e5).toFixed(2)} ${L('ലക്ഷം', 'lakh')}`;
+const UNITS: [string, string][] = [['മാസം', 'month'], ['സെന്റ്', 'cent'], ['ലിറ്റർ', 'litre'], ['കിലോ', 'kg'], ['എണ്ണം', 'piece'], ['ഡസൻ', 'dozen'], ['ദിവസം', 'day'], ['മണിക്കൂർ', 'hour'], ['പാക്കറ്റ്', 'packet']];
 
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 /** Current fees set by the owner in Business panel → Settings. */
@@ -35,7 +83,7 @@ export function usePay() {
 }
 export function priceText(l: Pick<Listing, 'price' | 'unit'>, L: (a: string, b: string) => string) {
   if (!l.price) return L('വില ചോദിക്കുക', 'Ask the price');
-  return rupees(l.price) + (l.unit ? ` / ${l.unit}` : '');
+  return (l.price >= 1e5 ? lakh(l.price, L) : rupees(l.price)) + (l.unit ? ` / ${l.unit}` : '');
 }
 
 /** Everyone's items for sale / rent / wanted in the panchayat being viewed (and nearby). Only sellers whose free period or weekly fee is active are shown. */
@@ -45,6 +93,7 @@ export function Market() {
   const { api, profile, reachIds, villages, lang, L, pair } = useApp();
   const [kind, setKind] = useState<ListingKind | ''>('');
   const [onlyPin, setOnlyPin] = useState(false);
+  const [q, setQ] = useState('');
   const near = useNear();
   const [stats, setStats] = useState<Record<string, RatingStat>>({});
   const [list, reload, err] = useLoad(async () => {
@@ -57,7 +106,9 @@ export function Market() {
   }, [reachIds.join(',')]);
   const sel = (LISTING_CATS as string[]).includes(cat ?? '') ? (cat as ListingCat) : null;
   // Nearest first: same PIN code, then by distance from my PIN area.
-  const rows = nearFirst((list ?? []).filter((l) => (!sel || l.category === sel) && (!kind || l.kind === kind)), near.pin, near.point)
+  const words = q.trim().toLowerCase();
+  const rows = nearFirst((list ?? []).filter((l) => (!sel || l.category === sel) && (!kind || l.kind === kind)
+    && (!words || `${l.title} ${l.note ?? ''} ${ITEM_LABEL[l.category][0]} ${ITEM_LABEL[l.category][1]}`.toLowerCase().includes(words))), near.pin, near.point)
     .filter((r) => !onlyPin || r.same);
   const count = (c: ListingCat) => (list ?? []).filter((l) => l.category === c && (!kind || l.kind === kind)).length;
 
@@ -66,16 +117,31 @@ export function Market() {
       right={<Link to="/market/my" className="iconbtn" aria-label={L('എന്റെ വിൽപ്പന', 'My items')}><Wallet size={22} /></Link>}>
       <Link to="/market/sell" className="big green">
         <span className="ic"><Plus size={28} aria-hidden /></span>
-        <span><b>{L('ഞാനും വിൽക്കാം / വാടകയ്ക്ക് കൊടുക്കാം', 'Sell or rent out something')}</b><span>{L('പാൽ, മുട്ട, പച്ചക്കറി, കസേര, പന്തൽ…', 'Milk, eggs, vegetables, chairs, tents…')}</span></span>
+        <span><b>{L('ഞാനും വിൽക്കാം / വാടകയ്ക്ക് കൊടുക്കാം', 'Sell or rent out something')}</b><span>{L('വീട്, സ്ഥലം, കാർ, ബൈക്ക്, മൊബൈൽ, പാൽ, പച്ചക്കറി…', 'House, land, car, bike, mobile, milk, vegetables…')}</span></span>
       </Link>
       <div className="chips">
         <button className={'chip' + (!kind ? ' on' : '')} onClick={() => setKind('')}>{L('എല്ലാം', 'All')}</button>
         {LISTING_KINDS.map((k) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} onClick={() => setKind(k)}>{pair(KIND_LABEL[k])}</button>)}
         <PinOnlyChip on={onlyPin} set={setOnlyPin} />
       </div>
+      <div className="bigcats" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+        {BIG_CATS.map((c) => (
+          <button key={c} className={'card col' + (sel === c ? ' on' : '')} aria-pressed={sel === c} onClick={() => nav(sel === c ? '/market' : `/market/c/${c}`, { replace: true })}
+            style={{ gap: 2, padding: '10px 4px', alignItems: 'center', textAlign: 'center', margin: 0, cursor: 'pointer', font: 'inherit', color: 'inherit', border: sel === c ? '2px solid var(--green)' : undefined, background: sel === c ? 'var(--green-soft)' : undefined }}>
+            <span style={{ fontSize: 26 }} aria-hidden>{ITEM_LABEL[c][2]}</span>
+            <span className="small" style={{ lineHeight: 1.2 }}>{lang === 'ml' ? ITEM_LABEL[c][0] : ITEM_LABEL[c][1]}{list && count(c) ? ` (${count(c)})` : ''}</span>
+          </button>
+        ))}
+      </div>
+      <label className="input row nowrap" htmlFor="mq" style={{ minHeight: 48, gap: 10 }}>
+        <Search size={18} color="var(--grey)" aria-hidden />
+        <input id="mq" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('തിരയുക: Swift, Splendor, iPhone, 10 സെന്റ്…', 'Search: Swift, Splendor, iPhone, 10 cents…')}
+          style={{ border: 0, outline: 0, flex: 1, minWidth: 0, fontSize: 16, background: 'transparent' }} />
+        {q && <button className="iconbtn" aria-label={L('മായ്ക്കുക', 'Clear')} onClick={() => setQ('')} style={{ width: 32, height: 32 }}><X size={16} /></button>}
+      </label>
       <div className="chips">
         <button className={'chip' + (!sel ? ' on' : '')} onClick={() => nav('/market', { replace: true })}>{L('എല്ലാ സാധനവും', 'All items')}</button>
-        {LISTING_CATS.map((c) => (
+        {LISTING_CATS.filter((c) => !isBig(c)).map((c) => (
           <button key={c} className={'chip' + (sel === c ? ' on' : '')} onClick={() => nav(`/market/c/${c}`, { replace: true })}>
             {ITEM_LABEL[c][2]} {lang === 'ml' ? ITEM_LABEL[c][0] : ITEM_LABEL[c][1]}{list && count(c) ? ` (${count(c)})` : ''}
           </button>
@@ -91,11 +157,13 @@ export function Market() {
               : <span style={{ width: 76, height: 76, borderRadius: 12, background: '#f1f1ec', display: 'grid', placeItems: 'center', fontSize: 34, flex: 'none' }}>{ITEM_LABEL[l.category][2]}</span>}
             <span className="stack grow" style={{ minWidth: 0 }}>
               <span className="row" style={{ gap: 6 }}>
+                {(l.morePhotos ?? 0) > 0 && <Link to={`/item/${l.id}`} className="badge grey">📷 {1 + l.morePhotos!}</Link>}
                 <span className={l.kind === 'buy' ? 'badge warn' : 'badge'}>{pair(KIND_LABEL[l.kind])}</span>
                 <span className="muted small">{lang === 'ml' ? ITEM_LABEL[l.category][0] : ITEM_LABEL[l.category][1]}</span>
               </span>
               <b style={{ fontSize: 16 }}>{l.title}</b>
               <b style={{ color: 'var(--green-dark)' }}>{priceText(l, L)}</b>
+              <Specs l={l} lang={lang} />
               {l.note && <span className="small">{l.note}</span>}
               <span className="row small" style={{ gap: 8 }}><StatStars s={stats[l.sellerUid]} /><NearTag same={same} d={d} /></span>
               <span className="muted small">{l.sellerName}{l.ward ? ` · ${wardLabel(villages.find((v) => v.id === l.villageId), l.ward, lang)}` : ''} · {timeAgo(l.createdAt, lang)}</span>
@@ -103,14 +171,15 @@ export function Market() {
           </div>
           <div className="spacer" />
           <CallWhatsApp phone={l.phone} text={L(`നമസ്കാരം, ഗ്രാമസേവയിൽ "${l.title}" കണ്ടു.`, `Hello, I saw "${l.title}" on Gramaseva.`)} />
-          {l.kind !== 'buy' && <><div className="spacer" /><OrderButton to={l.sellerUid} kind="listing" listingId={l.id} label={l.kind === 'rent' ? L('വാടകയ്ക്ക് ചോദിക്കുക', 'Ask to rent') : L('ഓർഡർ ചെയ്യുക', 'Order')} /></>}
-          {l.kind !== 'buy' && <p className="small" style={{ float: 'left', marginTop: 8 }}><Link to={`/item/${l.id}`} className="link">★ {L('റിവ്യൂ', 'Reviews')}</Link></p>}
+          {l.kind !== 'buy' && !isBig(l.category) && <><div className="spacer" /><OrderButton to={l.sellerUid} kind="listing" listingId={l.id} label={l.kind === 'rent' ? L('വാടകയ്ക്ക് ചോദിക്കുക', 'Ask to rent') : L('ഓർഡർ ചെയ്യുക', 'Order')} /></>}
+          {l.kind !== 'buy' && <p className="small" style={{ float: 'left', marginTop: 8 }}><Link to={`/item/${l.id}`} className="link">{isBig(l.category) ? L('മുഴുവൻ കാണുക ›', 'See all ›') : `★ ${L('റിവ്യൂ', 'Reviews')}`}</Link></p>}
           {l.sellerUid !== profile?.uid && <p className="small" style={{ textAlign: 'right', marginTop: 8 }}>
             <Link to="/market/report" className="muted" state={{ id: l.id, title: l.title, sellerUid: l.sellerUid, sellerName: l.sellerName, villageId: l.villageId }}>⚑ {L('പരാതി നൽകുക', 'Report')}</Link>
             {' · '}<BlockButton uid={l.sellerUid} name={l.shopName || l.sellerName} onDone={reload} />
           </p>}
         </div>
       ))}
+      {rows.some(({ x }) => isBig(x.category)) && <p className="muted small center">{L('വീട്, സ്ഥലം, വാഹനം: ആധാരം, RC, ബിൽ എന്നിവ നേരിട്ട് കണ്ട് ഉറപ്പാക്കിയ ശേഷം മാത്രം പണം കൊടുക്കുക. മുൻകൂർ പണം അയയ്ക്കരുത്.', 'House, land, vehicles: pay only after seeing the deed, RC or bill in person. Never send money in advance.')}</p>}
       {list && rows.length === 0 && (
         <Empty icon={<ShoppingBasket size={28} />} text={L('ഇവിടെ ഇതുവരെ ഒന്നുമില്ല. നിങ്ങൾക്ക് വിൽക്കാനുള്ളത് ചേർക്കൂ.', 'Nothing here yet. Add something you sell.')}>
           <Link to="/market/sell" className="btn">{L('ചേർക്കുക', 'Add')}</Link>
@@ -167,6 +236,8 @@ async function ensureSeller(api: ReturnType<typeof useApp>['api'], profile: NonN
 
 export function SellForm() {
   const { id } = useParams();
+  const [sp] = useSearchParams();
+  const startCat = (LISTING_CATS as string[]).includes(sp.get('cat') ?? '') ? (sp.get('cat') as ListingCat) : 'milk';
   const nav = useNavigate();
   const { api, profile, provider, village, homeVillage, lang, L, pair, toast } = useApp();
   const home = homeVillage ?? village;
@@ -174,10 +245,11 @@ export function SellForm() {
   const [seller] = useLoad(async () => {
     if (!profile) return null;
     if (id) {
-      const mine = (await api.listMyListings(profile.uid)).find((x) => x.id === id);
+      const full = await api.getListing(id);
+      const mine = full?.sellerUid === profile.uid ? full : null;
       if (mine) { const { id: _i, ...rest } = mine; void _i; setL(rest); }
     } else {
-      setL({ villageId: profile.villageId, sellerUid: profile.uid, sellerName: profile.name, phone: profile.phone, ...(profile.ward ? { ward: profile.ward } : {}), kind: 'sell', category: 'milk', title: '', price: 0, unit: 'ലിറ്റർ', active: true, inStock: true,
+      setL({ villageId: profile.villageId, sellerUid: profile.uid, sellerName: profile.name, phone: profile.phone, ...(profile.ward ? { ward: profile.ward } : {}), kind: 'sell', category: startCat, title: '', price: 0, unit: isBig(startCat) ? '' : 'ലിറ്റർ', active: true, inStock: true,
         ...(provider?.shopName ? { shopName: provider.shopName } : {}), ...(provider ? { lat: provider.lat, lng: provider.lng } : profile.pinLat != null ? { lat: profile.pinLat, lng: profile.pinLng } : {}),
         ...(profile.pincode ? { pincode: profile.pincode } : {}), createdAt: Date.now() });
     }
@@ -187,6 +259,17 @@ export function SellForm() {
   const pay = usePay();
   if (!profile || !l) return <Screen title={L('സാധനം ചേർക്കുക', 'Add an item')}><Loading /></Screen>;
   const set = <K extends keyof typeof l>(k: K, v: (typeof l)[K]) => setL({ ...l, [k]: v });
+  const unitFor = (ml: string) => (lang === 'ml' ? ml : UNITS.find((u) => u[0] === ml)?.[1] ?? ml);
+  const big = isBig(l.category);
+  const specs = SPECS[l.category] ?? [];
+  const setSpec = (k: string, v: string) => setL({ ...l, specs: { ...l.specs, [k]: v } });
+  const pics = [l.photo, ...(l.photos ?? [])].filter(Boolean) as string[];
+  const setPics = (p: string[]) => setL({ ...l, photo: p[0] ?? '', photos: p.slice(1) });
+  const HINT: Partial<Record<ListingCat, [string, string]>> = {
+    property: ['ഉദാ: 10 സെന്റ് സ്ഥലവും 3 മുറി വീടും', 'e.g. 10 cents with a 3-bedroom house'], car: ['ഉദാ: Maruti Swift VXi', 'e.g. Maruti Swift VXi'],
+    bike: ['ഉദാ: Honda Activa 6G', 'e.g. Honda Activa 6G'], mobile: ['ഉദാ: Samsung Galaxy M34', 'e.g. Samsung Galaxy M34'],
+    electronics: ['ഉദാ: LG ഫ്രിഡ്ജ് 260 ലിറ്റർ', 'e.g. LG fridge 260 litre'], furniture: ['ഉദാ: തേക്ക് കട്ടിൽ', 'e.g. Teak cot'],
+  };
   const active = seller === null || sellerActive(seller); // new sellers start free
   const play = isPlayApp();
 
@@ -199,6 +282,12 @@ export function SellForm() {
       if (!clean.note) delete clean.note;
       if (!clean.photo) delete clean.photo;
       if (!clean.ward) delete clean.ward;
+      // Only the details asked for this category, and only filled ones.
+      const keep = new Set((SPECS[clean.category] ?? []).map((s) => s.k));
+      const specs = Object.fromEntries(Object.entries(clean.specs ?? {}).map(([k, v]) => [k, v.trim().slice(0, 40)]).filter(([k, v]) => keep.has(k) && v));
+      if (Object.keys(specs).length) clean.specs = specs; else delete clean.specs;
+      clean.photos = isBig(clean.category) ? clean.photos ?? [] : [];
+      if (isBig(clean.category)) { delete clean.inStock; delete clean.lat; delete clean.lng; }
       await api.saveListing({ ...clean, ...(id ? { id } : {}) });
       toast(sellerActive(s) ? L('സേവ് ചെയ്തു — എല്ലാവർക്കും കാണാം', 'Saved — everyone can see it') : L('സേവ് ചെയ്തു. പുതുക്കിയാൽ എല്ലാവർക്കും കാണാം.', 'Saved. Everyone sees it once renewed.'));
       nav('/market/my', { replace: true });
@@ -210,16 +299,28 @@ export function SellForm() {
       {seller === null && <div className="notice">{play ? L(`ആദ്യ ${pay.freeDays} ദിവസം free!`, `First ${pay.freeDays} days free!`) : L(`ആദ്യ ${pay.freeDays} ദിവസം free! പിന്നീട് ആഴ്ചയിൽ ₹${pay.sellerFee} മാത്രം.`, `First ${pay.freeDays} days free! Then only ₹${pay.sellerFee} a week.`)}</div>}
       {seller && !active && <div className="notice warn">{L('നിങ്ങളുടെ free / പണമടച്ച സമയം കഴിഞ്ഞു. പുതുക്കിയാൽ മാത്രം മറ്റുള്ളവർക്ക് കാണാം.', 'Your free / paid time is over. Others see your items again once it is renewed.')} {play ? L('പുതുക്കാൻ Gramaseva പ്രതിനിധിയെ നേരിട്ട് കാണുക.', 'Meet a Gramaseva representative in person to renew.') : <Link className="link" to="/pay?for=seller">{L('Pay ചെയ്യുക', 'Pay')}</Link>}</div>}
       <label>{L('എന്ത് ചെയ്യാനാണ്?', 'What do you want to do?')}</label>
-      <div className="chips">{LISTING_KINDS.map((k) => <button key={k} className={'chip' + (l.kind === k ? ' on' : '')} onClick={() => set('kind', k)}>{pair(KIND_LABEL[k])}</button>)}</div>
+      <div className="chips">{LISTING_KINDS.map((k) => <button key={k} className={'chip' + (l.kind === k ? ' on' : '')} onClick={() => setL({ ...l, kind: k, ...(l.category === 'property' ? { unit: k === 'rent' ? unitFor('മാസം') : '' } : {}) })}>{pair(KIND_LABEL[k])}</button>)}</div>
       <label htmlFor="cat">{L('വിഭാഗം', 'Category')}</label>
-      <select id="cat" className="input" value={l.category} onChange={(e) => set('category', e.target.value as ListingCat)}>
+      <select id="cat" className="input" value={l.category} onChange={(e) => { const c = e.target.value as ListingCat; setL({ ...l, category: c, unit: isBig(c) ? (c === 'property' && l.kind === 'rent' ? unitFor('മാസം') : '') : l.unit || unitFor('ലിറ്റർ') }); }}>
         {LISTING_CATS.map((c) => <option key={c} value={c}>{ITEM_LABEL[c][2]} {lang === 'ml' ? ITEM_LABEL[c][0] : ITEM_LABEL[c][1]}</option>)}
       </select>
       <label htmlFor="title">{L('എന്താണ്? (ചെറുതായി)', 'What is it? (short)')}</label>
-      <input id="title" className="input" maxLength={80} value={l.title} onChange={(e) => set('title', e.target.value)} placeholder={L('ഉദാ: നാടൻ പശുവിൻ പാൽ / കസേര 50 എണ്ണം', 'e.g. Fresh cow milk / 50 chairs')} />
+      <input id="title" className="input" maxLength={80} value={l.title} onChange={(e) => set('title', e.target.value)} placeholder={HINT[l.category] ? L(...HINT[l.category]!) : L('ഉദാ: നാടൻ പശുവിൻ പാൽ / കസേര 50 എണ്ണം', 'e.g. Fresh cow milk / 50 chairs')} />
+      {specs.length > 0 && (
+        <div className="grid2">
+          {specs.map((s) => (
+            <span key={s.k} className="stack"><label htmlFor={`sp-${s.k}`}>{L(s.ml, s.en)}</label>
+              {s.opts
+                ? <select id={`sp-${s.k}`} className="input" value={l.specs?.[s.k] ?? ''} onChange={(e) => setSpec(s.k, e.target.value)}><option value="">—</option>{s.opts.map(([ml, en]) => <option key={ml} value={ml}>{lang === 'ml' ? ml : en}</option>)}</select>
+                : <input id={`sp-${s.k}`} className="input" inputMode={s.num ? 'numeric' : undefined} maxLength={s.num ? 7 : 30} placeholder={s.ph} value={l.specs?.[s.k] ?? ''} onChange={(e) => setSpec(s.k, s.num ? e.target.value.replace(/\D/g, '') : e.target.value)} />}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="row nowrap">
         <span className="grow stack"><label htmlFor="price">{L('വില ₹ (0 = ചോദിക്കുക)', 'Price ₹ (0 = ask)')}</label>
-          <input id="price" className="input" inputMode="numeric" value={l.price || ''} onChange={(e) => set('price', Number(e.target.value.replace(/\D/g, '')) || 0)} /></span>
+          <input id="price" className="input" inputMode="numeric" maxLength={10} value={l.price || ''} onChange={(e) => set('price', Number(e.target.value.replace(/\D/g, '')) || 0)} />
+          {l.price >= 1e5 && <span className="small muted">{priceText({ price: l.price }, L)}</span>}</span>
         <span className="grow stack"><label htmlFor="unit">{L('ഓരോ', 'Per')}</label>
           <select id="unit" className="input" value={l.unit ?? ''} onChange={(e) => set('unit', e.target.value)}>
             <option value="">—</option>
@@ -227,7 +328,7 @@ export function SellForm() {
           </select></span>
       </div>
       <label htmlFor="note">{L('കൂടുതൽ വിവരം (വേണമെങ്കിൽ)', 'More details (optional)')}</label>
-      <textarea id="note" className="input" rows={3} maxLength={300} value={l.note ?? ''} onChange={(e) => set('note', e.target.value)} placeholder={L('ഉദാ: രാവിലെ 7 മണിക്ക് വീട്ടിൽ എത്തിക്കും', 'e.g. Delivered home at 7 am')} />
+      <textarea id="note" className="input" rows={3} maxLength={300} value={l.note ?? ''} onChange={(e) => set('note', e.target.value)} placeholder={big ? L('ഉദാ: നല്ല കണ്ടീഷൻ, insurance ഉണ്ട്, വില കുറച്ച് തരാം', 'e.g. Good condition, insured, price negotiable') : L('ഉദാ: രാവിലെ 7 മണിക്ക് വീട്ടിൽ എത്തിക്കും', 'e.g. Delivered home at 7 am')} />
       {(home?.wards?.length ?? 0) > 0 && (<>
         <label htmlFor="ward">{L('വാർഡ്', 'Ward')}</label>
         <select id="ward" className="input" value={l.ward ?? ''} onChange={(e) => set('ward', e.target.value)}>
@@ -235,12 +336,33 @@ export function SellForm() {
           {sortedWards(home, lang).map((w) => <option key={w.no} value={String(w.no)}>{lang === 'ml' ? w.name : w.nameEn}</option>)}
         </select>
       </>)}
-      <label className="btn outline">
-        <Camera size={18} aria-hidden /> {l.photo ? L('ഫോട്ടോ മാറ്റുക', 'Change photo') : L('ഫോട്ടോ ചേർക്കുക (വേണമെങ്കിൽ)', 'Add a photo (optional)')}
-        <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) set('photo', await compressImage(f, 480, 0.55)); }} />
-      </label>
-      {l.photo && <img src={l.photo} alt="" style={{ width: '100%', borderRadius: 12 }} />}
-      {l.kind === 'sell' && (<>
+      {big ? (<>
+        <label>{L(`ഫോട്ടോകൾ (${pics.length}/4)`, `Photos (${pics.length}/4)`)}</label>
+        {pics.length > 0 && <div className="row nowrap" style={{ gap: 6, overflowX: 'auto' }}>
+          {pics.map((p, i) => (
+            <span key={i} style={{ position: 'relative', flex: 'none' }}>
+              <img src={p} alt="" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 10 }} />
+              <button className="iconbtn" aria-label={L('ഫോട്ടോ മാറ്റുക', 'Remove photo')} onClick={() => setPics(pics.filter((_, j) => j !== i))}
+                style={{ position: 'absolute', top: 2, right: 2, width: 28, height: 28, background: '#fff' }}><X size={14} /></button>
+            </span>
+          ))}
+        </div>}
+        {pics.length < 4 && <label className="btn outline">
+          <Camera size={18} aria-hidden /> {L('ഫോട്ടോ ചേർക്കുക', 'Add a photo')}
+          <input type="file" accept="image/*" multiple hidden onChange={async (e) => {
+            const fs = [...(e.target.files ?? [])].slice(0, 4 - pics.length);
+            e.target.value = '';
+            if (fs.length) setPics([...pics, ...(await Promise.all(fs.map((f) => compressImage(f, 640, 0.55))))]);
+          }} />
+        </label>}
+      </>) : (<>
+        <label className="btn outline">
+          <Camera size={18} aria-hidden /> {l.photo ? L('ഫോട്ടോ മാറ്റുക', 'Change photo') : L('ഫോട്ടോ ചേർക്കുക (വേണമെങ്കിൽ)', 'Add a photo (optional)')}
+          <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) set('photo', await compressImage(f, 480, 0.55)); }} />
+        </label>
+        {l.photo && <img src={l.photo} alt="" style={{ width: '100%', borderRadius: 12 }} />}
+      </>)}
+      {l.kind === 'sell' && !big && (<>
         <label>{L('സ്റ്റോക്ക്', 'Stock')}</label>
         <div className="chips">
           <button className={'chip' + (l.inStock !== false ? ' on' : '')} onClick={() => set('inStock', true)}>{L('ഉണ്ട്', 'In stock')}</button>
@@ -253,6 +375,7 @@ export function SellForm() {
       </>)}
       <button className="btn block" disabled={busy || l.title.trim().length < 2} onClick={save}>{L('സേവ് ചെയ്യുക', 'Save')}</button>
       <p className="muted small">{L('നിങ്ങളുടെ പേരും ഫോൺ നമ്പറും ഈ പരസ്യത്തോടൊപ്പം എല്ലാവർക്കും കാണാം.', 'Your name and phone number are shown with this item to everyone.')}</p>
+      {big && <p className="muted small">{L('വീട്, സ്ഥലം, വാഹനം: വാങ്ങുന്നവർ നേരിട്ട് വിളിക്കും. ആധാരം, RC, ബിൽ എന്നിവ നേരിട്ട് കണ്ട് ഉറപ്പാക്കിയ ശേഷം മാത്രം പണം കൊടുക്കുക.', 'House, land, vehicles: buyers call you directly. Pay only after seeing the deed, RC or bill in person.')}</p>}
     </Screen>
   );
 }

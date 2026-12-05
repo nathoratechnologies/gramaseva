@@ -467,6 +467,7 @@ export function createDemoApi(): Api {
     async getListing(lid) { return wait(extra.listings.find((l) => l.id === lid) ?? null); },
     async listMyListings(uid) { return wait(extra.listings.filter((l) => l.sellerUid === uid).sort(byNewest)); },
     async saveListing(l) {
+      if (l.photos) l = { ...l, morePhotos: l.photos.length };
       const lid = l.id ?? id();
       extra.listings = [...extra.listings.filter((x) => x.id !== lid), { ...l, id: lid } as Listing];
       saveExtra();

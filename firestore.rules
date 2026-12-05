@@ -469,6 +469,17 @@ service cloud.firestore {
         || isOwner() || isAdminOf(resource.data.villageId));
       allow delete: if signedIn() && (resource.data.sellerUid == request.auth.uid || isOwner() || isAdminOf(resource.data.villageId));
     }
+    // Extra photos of a listing (id = listing id), read only when the item is opened.
+    match /listingPhotos/{id} {
+      allow read: if true;
+      allow create, update: if signedIn() && request.resource.data.sellerUid == request.auth.uid
+        && (resource == null || resource.data.sellerUid == request.auth.uid)
+        && get(/databases/$(database)/documents/listings/$(id)).data.sellerUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['sellerUid', 'photos'])
+        && request.resource.data.photos is list && request.resource.data.photos.size() <= 3;
+      allow delete: if signedIn() && (resource.data.sellerUid == request.auth.uid || isOwner()
+        || !exists(/databases/$(database)/documents/listings/$(id)));
+    }
     match /ads/{id} {
       allow read: if resource.data.status == 'live' || (signedIn() && (resource.data.uid == request.auth.uid || isOwner()));
       allow create: if hasProfile() && request.resource.data.uid == request.auth.uid

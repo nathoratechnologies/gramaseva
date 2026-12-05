@@ -179,7 +179,7 @@ export function createFirebaseApi(): Api {
       await drop('bloodDonors', uid);
       await drop('contacts', 'asha_' + uid);
       await drop('roleRequests', uid);
-      for (const [path, field] of [['listings', 'sellerUid'], ['ads', 'uid'], ['complaints', 'fromUid']]) {
+      for (const [path, field] of [['listingPhotos', 'sellerUid'], ['listings', 'sellerUid'], ['ads', 'uid'], ['complaints', 'fromUid']]) {
         const s = await getDocs(query(collection(db, path), where(field, '==', uid)));
         await Promise.all(s.docs.map((d) => deleteDoc(d.ref)));
       }
@@ -518,18 +518,27 @@ export function createFirebaseApi(): Api {
       return parts.flat().sort(byNewest);
     },
     async getListing(id) {
-      return one<Listing>('listings', id);
+      const l = await one<Listing>('listings', id);
+      if (l?.morePhotos) l.photos = (await one<{ photos: string[] }>('listingPhotos', id).catch(() => null))?.photos ?? [];
+      return l;
     },
     async listMyListings(uid) {
       return (await many<Listing>('listings', where('sellerUid', '==', uid))).sort(byNewest);
     },
     async saveListing(l) {
-      const { id, ...rest } = l;
-      if (id) await setDoc(doc(db, 'listings', id), rest);
-      else await addDoc(collection(db, 'listings'), rest);
+      const { id, photos, ...rest } = l;
+      const ref = id ? doc(db, 'listings', id) : doc(collection(db, 'listings'));
+      const pics = doc(db, 'listingPhotos', ref.id);
+      if (photos) {
+        if (photos.length) rest.morePhotos = photos.length; else delete rest.morePhotos;
+      }
+      await setDoc(ref, rest);
+      if (photos?.length) await setDoc(pics, { sellerUid: rest.sellerUid, photos });
+      else if (photos && l.morePhotos) await deleteDoc(pics);
     },
     async deleteListing(id) {
       await deleteDoc(doc(db, 'listings', id));
+      await deleteDoc(doc(db, 'listingPhotos', id)).catch(() => undefined); // none, or not mine to delete
     },
     async listLiveAds(villageIds) {
       const parts = await Promise.all(chunk30(villageIds).map((c) => many<Ad>('ads', where('villageId', 'in', c), where('status', '==', 'live'))));

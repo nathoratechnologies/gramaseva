@@ -316,8 +316,11 @@ export interface Complaint {
 // ---------- Market: residents sell / rent / ask to buy (milk, eggs, rental items…) ----------
 export type ListingKind = 'sell' | 'rent' | 'buy';
 export const LISTING_KINDS: ListingKind[] = ['sell', 'rent', 'buy'];
-export type ListingCat = 'milk' | 'egg' | 'vegetable' | 'fruit' | 'fish' | 'meat' | 'homefood' | 'plants' | 'animals' | 'rental' | 'used' | 'itemother';
-export const LISTING_CATS: ListingCat[] = ['milk', 'egg', 'vegetable', 'fruit', 'fish', 'meat', 'homefood', 'plants', 'animals', 'rental', 'used', 'itemother'];
+export type ListingCat = 'property' | 'car' | 'bike' | 'mobile' | 'electronics' | 'furniture' | 'milk' | 'egg' | 'vegetable' | 'fruit' | 'fish' | 'meat' | 'homefood' | 'plants' | 'animals' | 'rental' | 'used' | 'itemother';
+/** Big things: houses, land, vehicles, phones… Bought by talking to the seller, never through the shop cart or delivery. */
+export const BIG_CATS: ListingCat[] = ['property', 'car', 'bike', 'mobile', 'electronics', 'furniture'];
+export const isBig = (c: ListingCat) => BIG_CATS.includes(c);
+export const LISTING_CATS: ListingCat[] = [...BIG_CATS, 'milk', 'egg', 'vegetable', 'fruit', 'fish', 'meat', 'homefood', 'plants', 'animals', 'rental', 'used', 'itemother'];
 export interface Listing {
   id: string;
   villageId: string;
@@ -332,6 +335,15 @@ export interface Listing {
   unit?: string; // e.g. "ലിറ്റർ", "എണ്ണം", "ദിവസം"
   note?: string;
   photo?: string; // small JPEG data URL
+  /**
+   * More photos (big things: up to 3 more). Kept apart (listingPhotos/{id}) so lists stay light: only getListing fills it.
+   * When saving, undefined = leave them as they are.
+   */
+  photos?: string[];
+  /** How many more photos there are. */
+  morePhotos?: number;
+  /** Details asked for big things, e.g. { year: '2019', km: '45000' } (see SPECS in Market.tsx). */
+  specs?: Record<string, string>;
   active: boolean;
   inStock?: boolean; // store: false = "out of stock"
   shopName?: string;

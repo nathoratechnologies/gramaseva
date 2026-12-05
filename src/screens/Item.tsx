@@ -3,14 +3,15 @@ import { useApp, useLoad } from '../lib/app';
 import { CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { BlockButton } from '../components/Block';
 import { StatStars } from '../components/near';
-import { ITEM_LABEL, priceText } from './Market';
+import { ITEM_LABEL, Photos, Specs, priceText } from './Market';
+import { isBig } from '../types';
 import { OrderButton } from './Orders';
 import { PageReviews } from './Reviews';
 
 /** One item for sale / rent: details, order and reviews. */
 export function ItemPage() {
   const { id = '' } = useParams();
-  const { api, profile, L, pair } = useApp();
+  const { api, profile, L, lang, pair } = useApp();
   const [l, reload, err] = useLoad(() => api.getListing(id), [id]);
   const [stat, reloadStat] = useLoad(() => api.getRatingStats('item', [id]).then((s) => s[id] ?? null).catch(() => null), [id]);
   if (err) return <Screen title=""><LoadError retry={reload} /></Screen>;
@@ -23,14 +24,17 @@ export function ItemPage() {
       {l.photo
         ? <img src={l.photo} alt={l.title} style={{ width: '100%', maxHeight: 300, objectFit: 'cover', borderRadius: 16 }} />
         : <span aria-hidden style={{ display: 'grid', placeItems: 'center', height: 140, fontSize: 72, borderRadius: 16, background: '#f4f6f2' }}>{label[2]}</span>}
+      <Photos l={l} />
       <div className="stack" style={{ gap: 4 }}>
         <b className="h2">{priceText(l, L)}</b>
+        <Specs l={l} lang={lang} />
         <StatStars s={stat ?? undefined} />
         <span className="muted">{pair([label[0], label[1]])} · {l.shopName || l.sellerName}</span>
         {l.note && <span>{l.note}</span>}
       </div>
       {!own && <CallWhatsApp phone={l.phone} text={L(`നമസ്കാരം, ഗ്രാമസേവയിൽ "${l.title}" കണ്ടു.`, `Hello, I saw "${l.title}" on Gramaseva.`)} />}
-      {l.kind !== 'buy' && l.inStock !== false && <OrderButton to={l.sellerUid} kind="listing" listingId={l.id} />}
+      {l.kind !== 'buy' && l.inStock !== false && !isBig(l.category) && <OrderButton to={l.sellerUid} kind="listing" listingId={l.id} />}
+      {isBig(l.category) && <p className="muted small">{L('ആധാരം, RC, ബിൽ എന്നിവ നേരിട്ട് കണ്ട് ഉറപ്പാക്കിയ ശേഷം മാത്രം പണം കൊടുക്കുക. മുൻകൂർ പണം അയയ്ക്കരുത്.', 'Pay only after seeing the deed, RC or bill in person. Never send money in advance.')}</p>}
       <BlockButton big uid={l.sellerUid} name={l.shopName || l.sellerName} />
       <PageReviews kind="item" id={l.id} name={l.title} own={own} onDone={reloadStat} />
     </Screen>
