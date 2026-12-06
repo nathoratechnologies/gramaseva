@@ -66,7 +66,7 @@ export function BookingStatusScreen() {
         <a className="btn wa block" target="_blank" rel="noreferrer" href={waHref(b.providerPhone, [
           L('ഗ്രാമസേവ app-ൽ നിങ്ങളെ ബുക്ക് ചെയ്തിട്ടുണ്ട്.', 'I booked you on the Gramaseva app.'),
           b.type === 'ride' ? `${b.from} → ${b.to}` : b.details, whenText(b, lang), `${b.customerName} ${prettyPhone(b.customerPhone)}`,
-          `${L('മറുപടി നൽകാൻ', 'To answer')}: https://gramaseva-b2724.web.app/#/work`].join('\n'))}>
+          `${L('മറുപടി നൽകാൻ', 'To answer')}: https://gramaseva.online/#/work`].join('\n'))}>
           <MessageCircle size={20} aria-hidden />{L('WhatsApp-ലും അറിയിക്കുക', 'Tell them on WhatsApp too')}
         </a>
       )}

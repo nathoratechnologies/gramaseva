@@ -395,7 +395,7 @@ export function AssignDelivery({ e, d, onChange }: { e: Enquiry; d: Delivery | u
         <a className="btn sm wa block" style={{ marginTop: 8 }} target="_blank" rel="noreferrer" href={waHref(d.deliveryPhone, [
           L('ഗ്രാമസേവ app-ൽ നിങ്ങൾക്ക് ഒരു ഡെലിവറി ഏൽപ്പിച്ചിട്ടുണ്ട്.', 'You have a new delivery on the Gramaseva app.'),
           `📦 ${d.items}`, `${L('എടുക്കേണ്ടത്', 'Pick up')}: ${[d.shopName, d.pickupAddress].filter(Boolean).join(', ')}`,
-          'https://gramaseva-b2724.web.app/#/delivery'].join('\n'))}>
+          'https://gramaseva.online/#/delivery'].join('\n'))}>
           <MessageCircle size={16} aria-hidden /> {L('WhatsApp-ലും അറിയിക്കുക', 'Tell them on WhatsApp too')}
         </a>
       )}

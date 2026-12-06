@@ -17,5 +17,5 @@ echo [3/3] Uploading to Firebase...
 call npx --yes firebase-tools deploy
 if errorlevel 1 (echo DEPLOY FAILED - send a screenshot of this window to Claude & pause & exit /b 1)
 echo.
-echo DONE! Open this on your phone:  https://gramaseva-b2724.web.app
+echo DONE! Open this on your phone:  https://gramaseva.online
 pause

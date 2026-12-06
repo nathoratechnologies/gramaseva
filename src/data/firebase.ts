@@ -34,9 +34,9 @@ const WA_LOGIN_URL = ((import.meta.env.VITE_WA_LOGIN_URL as string | undefined) 
 
 export function createFirebaseApi(): Api {
   // Google sign-in by redirect fails on browsers that block third-party storage when authDomain differs from the
-  // site's own domain. Firebase Hosting serves /__/auth/handler on both of its domains, so use the one the app is on.
+  // site's own domain. Firebase Hosting serves /__/auth/handler on every domain it hosts, so use the one the app is on.
   const host = typeof location !== 'undefined' ? location.hostname : '';
-  const ownDomain = host.endsWith('.web.app') || host.endsWith('.firebaseapp.com');
+  const ownDomain = host === 'gramaseva.online' || host.endsWith('.web.app') || host.endsWith('.firebaseapp.com');
   const app = initializeApp({ ...firebaseConfig, ...(ownDomain ? { authDomain: host } : {}) });
   const auth = getAuth(app);
   auth.languageCode = 'ml';

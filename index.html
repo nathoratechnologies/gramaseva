@@ -2,6 +2,11 @@
 <html lang="ml">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // The app lives at gramaseva.online; send visitors of the old Firebase addresses there.
+      if (/^gramaseva-b2724\.(web\.app|firebaseapp\.com)$/.test(location.hostname))
+        location.replace('https://gramaseva.online' + location.pathname + location.search + location.hash);
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#2e7d32" />
     <meta name="description" content="ഗ്രാമസേവ — നാടിന്റെ എല്ലാ സേവനങ്ങളും ഒരിടത്ത്. പണിക്കാർ, ഓട്ടോ/കാർ, ഗ്രാമവാർത്ത." />
