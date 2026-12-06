@@ -3,8 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      // The app lives at gramaseva.online; send visitors of the old Firebase addresses there.
-      if (/^gramaseva-b2724\.(web\.app|firebaseapp\.com)$/.test(location.hostname))
+      // The app lives at gramaseva.online; send browser visitors of the old Firebase addresses there.
+      // Not inside the installed app: the Play app 1.0.0 trusts only the old address and would show a URL bar.
+      var inApp = document.referrer.indexOf('android-app://') === 0 || /[?&]src=play/.test(location.search) ||
+        (function () { try { return localStorage.getItem('gs-store') === 'play'; } catch (e) { return false; } })() ||
+        (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+      if (!inApp && /^gramaseva-b2724\.(web\.app|firebaseapp\.com)$/.test(location.hostname))
         location.replace('https://gramaseva.online' + location.pathname + location.search + location.hash);
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
