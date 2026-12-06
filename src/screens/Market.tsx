@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Camera, Copy, Megaphone, Pencil, Phone, Plus, Search, ShoppingBasket, Trash2, Wallet, X } from 'lucide-react';
+import { Camera, Megaphone, Pencil, Phone, Plus, Search, ShoppingBasket, Trash2, Wallet, X } from 'lucide-react';
 import { useApp, useLoad } from '../lib/app';
 import { CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { sortedWards, wardLabel } from '../lib/panchayat';
@@ -613,7 +613,6 @@ export function Pay() {
         <div className="card" style={{ display: 'block', textAlign: 'center' }}>
           <div className="muted small">{L('അടയ്ക്കേണ്ടത്', 'Amount')}</div>
           <div style={{ fontSize: 34, fontWeight: 700 }}>{rupees(amount)}</div>
-          <div className="small">UPI: <b>{settings.upiId}</b> <button className="link" onClick={() => { void navigator.clipboard?.writeText(settings.upiId); toast(L('Copy ചെയ്തു', 'Copied')); }}><Copy size={14} aria-hidden /> Copy</button></div>
         </div>
         <a className="btn block" href={upi}>{L('1. GPay / PhonePe / Paytm-ൽ Pay ചെയ്യുക', '1. Pay with GPay / PhonePe / Paytm')}</a>
         <label htmlFor="utr">{L('2. Pay ചെയ്ത ശേഷം UPI Transaction ID / UTR (12 അക്കം) ഇവിടെ നൽകുക', '2. After paying, enter the UPI transaction ID / UTR (12 digits)')}</label>

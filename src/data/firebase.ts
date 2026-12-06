@@ -491,11 +491,15 @@ export function createFirebaseApi(): Api {
 
     // ---------- Market, ads, payments ----------
     async getPaySettings() {
+      // Fees are public; the UPI ID is in its own doc that only signed-in people can read.
       const s = await one<PaySettings>('settings', 'pay');
-      return { ...DEFAULT_PAY, ...(s ? strip(s) : {}) };
+      const u = await one<{ upiId?: string; payeeName?: string }>('settings', 'upi').catch(() => null);
+      return { ...DEFAULT_PAY, ...(s ? strip(s) : {}), ...(u ? strip(u) : {}) };
     },
     async savePaySettings(s) {
-      await setDoc(doc(db, 'settings', 'pay'), s);
+      const { upiId, payeeName, ...fees } = s;
+      await setDoc(doc(db, 'settings', 'upi'), { upiId, payeeName });
+      await setDoc(doc(db, 'settings', 'pay'), fees);
     },
     async getSeller(uid) {
       const s = await one<Seller & { id: string }>('sellers', uid);

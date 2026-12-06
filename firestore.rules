@@ -447,7 +447,8 @@ service cloud.firestore {
 
     // ---------- Market, ads and payments ----------
     match /settings/{id} {
-      allow read: if true;
+      // settings/upi (the owner's UPI ID) is not public: only signed-in people can read it, to pay.
+      allow read: if id != 'upi' || signedIn();
       allow write: if isOwner();
     }
     match /sellers/{uid} {
