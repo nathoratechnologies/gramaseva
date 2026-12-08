@@ -321,6 +321,10 @@ export type ListingCat = 'property' | 'car' | 'bike' | 'mobile' | 'electronics' 
 export const BIG_CATS: ListingCat[] = ['property', 'car', 'bike', 'mobile', 'electronics', 'furniture'];
 export const isBig = (c: ListingCat) => BIG_CATS.includes(c);
 export const LISTING_CATS: ListingCat[] = [...BIG_CATS, 'milk', 'egg', 'vegetable', 'fruit', 'fish', 'meat', 'homefood', 'plants', 'animals', 'rental', 'used', 'itemother'];
+/** Things people rent out: no milk, fish, plants or animals here. */
+export const RENT_CATS: ListingCat[] = ['property', 'car', 'bike', 'electronics', 'furniture', 'rental', 'itemother'];
+/** Categories that make sense for this kind of ad (all of them for sell / want to buy). */
+export const catsFor = (kind: ListingKind | '') => (kind === 'rent' ? RENT_CATS : LISTING_CATS);
 export interface Listing {
   id: string;
   villageId: string;

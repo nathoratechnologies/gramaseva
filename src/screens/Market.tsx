@@ -13,7 +13,7 @@ import { NearTag, PinOnlyChip, StatStars, useNear } from '../components/near';
 import { nearFirst } from '../lib/pincode';
 import type { RatingStat } from '../types';
 import {
-  DEFAULT_PAY, LISTING_CATS, LISTING_KINDS, isBig, WEEK, boyActive, sellerActive,
+  DEFAULT_PAY, LISTING_CATS, LISTING_KINDS, RENT_CATS, catsFor, isBig, WEEK, boyActive, sellerActive,
   type Ad, type Listing, type ListingCat, type ListingKind, type Payment, type Seller,
 } from '../types';
 
@@ -124,7 +124,7 @@ export function Market() {
       {list && count(c) > 0 && <b className="num">{count(c)}</b>}
     </button>
   );
-  const shown = sel ? [] : allCats ? LISTING_CATS : FIRST_CATS;
+  const shown = sel ? [] : kind === 'rent' ? RENT_CATS : allCats ? LISTING_CATS : FIRST_CATS;
 
   return (
     <Screen title={L('വാങ്ങാം · വിൽക്കാം · വാടക', 'Buy · Sell · Rent')} back={false} nav
@@ -137,7 +137,7 @@ export function Market() {
       </label>
       <div className="tabs" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }} role="group" aria-label={L('ഏത് തരം', 'Which kind')}>
         {(['', ...LISTING_KINDS] as const).map((k) => (
-          <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)} style={{ padding: '0 2px', lineHeight: 1.2 }}>
+          <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => { setKind(k); if (k === 'rent' && sel && !RENT_CATS.includes(sel)) nav('/market', { replace: true }); }} style={{ padding: '0 2px', lineHeight: 1.2 }}>
             {k ? (lang === 'ml' ? KIND_SHORT[k][0] : KIND_SHORT[k][1]) : L('എല്ലാം', 'All')}
           </button>
         ))}
@@ -150,9 +150,9 @@ export function Market() {
       ) : (
         <div className="catgrid">
           {shown.map(tile)}
-          <button className="cattile more" onClick={() => setAllCats(!allCats)} aria-expanded={allCats}>
+          {kind !== 'rent' && <button className="cattile more" onClick={() => setAllCats(!allCats)} aria-expanded={allCats}>
             <span aria-hidden>{allCats ? '▲' : '▼'}</span><span>{allCats ? L('കുറച്ച് കാണിക്കുക', 'Show fewer') : L('കൂടുതൽ', 'More')}</span>
-          </button>
+          </button>}
         </div>
       )}
       {list && (
@@ -317,10 +317,10 @@ export function SellForm() {
       {seller === null && <div className="notice">{play ? L(`ആദ്യ ${pay.freeDays} ദിവസം free!`, `First ${pay.freeDays} days free!`) : L(`ആദ്യ ${pay.freeDays} ദിവസം free! പിന്നീട് ആഴ്ചയിൽ ₹${pay.sellerFee} മാത്രം.`, `First ${pay.freeDays} days free! Then only ₹${pay.sellerFee} a week.`)}</div>}
       {seller && !active && <div className="notice warn">{L('നിങ്ങളുടെ free / പണമടച്ച സമയം കഴിഞ്ഞു. പുതുക്കിയാൽ മാത്രം മറ്റുള്ളവർക്ക് കാണാം.', 'Your free / paid time is over. Others see your items again once it is renewed.')} {play ? L('പുതുക്കാൻ Gramaseva പ്രതിനിധിയെ നേരിട്ട് കാണുക.', 'Meet a Gramaseva representative in person to renew.') : <Link className="link" to="/pay?for=seller">{L('Pay ചെയ്യുക', 'Pay')}</Link>}</div>}
       <label>{L('എന്ത് ചെയ്യാനാണ്?', 'What do you want to do?')}</label>
-      <div className="chips">{LISTING_KINDS.map((k) => <button key={k} className={'chip' + (l.kind === k ? ' on' : '')} onClick={() => setL({ ...l, kind: k, ...(l.category === 'property' ? { unit: k === 'rent' ? unitFor('മാസം') : '' } : {}) })}>{pair(KIND_LABEL[k])}</button>)}</div>
+      <div className="chips">{LISTING_KINDS.map((k) => <button key={k} className={'chip' + (l.kind === k ? ' on' : '')} onClick={() => setL({ ...l, kind: k, ...(l.category === 'property' ? { unit: k === 'rent' ? unitFor('മാസം') : '' } : {}), ...(k === 'rent' && !RENT_CATS.includes(l.category) ? { category: 'rental' as ListingCat, unit: unitFor('ദിവസം') } : {}) })}>{pair(KIND_LABEL[k])}</button>)}</div>
       <label htmlFor="cat">{L('വിഭാഗം', 'Category')}</label>
       <select id="cat" className="input" value={l.category} onChange={(e) => { const c = e.target.value as ListingCat; setL({ ...l, category: c, unit: isBig(c) ? (c === 'property' && l.kind === 'rent' ? unitFor('മാസം') : '') : l.unit || unitFor('ലിറ്റർ') }); }}>
-        {LISTING_CATS.map((c) => <option key={c} value={c}>{ITEM_LABEL[c][2]} {lang === 'ml' ? ITEM_LABEL[c][0] : ITEM_LABEL[c][1]}</option>)}
+        {catsFor(l.kind).map((c) => <option key={c} value={c}>{ITEM_LABEL[c][2]} {lang === 'ml' ? ITEM_LABEL[c][0] : ITEM_LABEL[c][1]}</option>)}
       </select>
       <label htmlFor="title">{L('എന്താണ്? (ചെറുതായി)', 'What is it? (short)')}</label>
       <input id="title" className="input" maxLength={80} value={l.title} onChange={(e) => set('title', e.target.value)} placeholder={HINT[l.category] ? L(...HINT[l.category]!) : L('ഉദാ: നാടൻ പശുവിൻ പാൽ / കസേര 50 എണ്ണം', 'e.g. Fresh cow milk / 50 chairs')} />
