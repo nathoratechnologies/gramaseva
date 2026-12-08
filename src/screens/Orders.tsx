@@ -52,8 +52,8 @@ export function OrderForm() {
   const [busy, setBusy] = useState(false);
   const [loc, setLoc] = useState<{ lat: number; lng: number } | null>(null);
   if (!profile) return null;
-  if (target === undefined) return <Screen title={L('ഓർഡർ', 'Order')}><Loading /></Screen>;
-  if (target === null) return <Screen title={L('ഓർഡർ', 'Order')}><Empty text={L('ഈ കട / സാധനം ഇപ്പോൾ ലഭ്യമല്ല.', 'This shop / item is not available now.')} /></Screen>;
+  if (target === undefined) return <Screen title={L('ഓർഡർ', 'Order')}><Loading kind="detail" /></Screen>;
+  if (target === null) return <Screen title={L('ഓർഡർ', 'Order')}><Empty text={L('ഈ കട / സാധനം ഇപ്പോൾ ലഭ്യമല്ല.', 'This shop / item is not available now.')}><Link to="/store" className="btn">{L('മറ്റു സാധനങ്ങൾ കാണുക', 'See other products')}</Link></Empty></Screen>;
   const items = f.items || target.title;
   const freq: OrderFreq = f.freq || (target.daily ? 'daily' : 'once');
   const ok = items.trim().length >= 2 && (!f.delivery || f.address.trim().length >= 5) && f.phone.replace(/\D/g, '').length >= 10;

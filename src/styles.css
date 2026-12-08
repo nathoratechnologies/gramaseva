@@ -260,7 +260,21 @@ textarea.input { padding: 12px 14px; min-height: 96px; resize: vertical; }
 
 .newsimg { height: 130px; display: grid; place-items: center; color: #fff; }
 .empty { padding: 32px 16px; text-align: center; color: var(--muted); display: flex; flex-direction: column; gap: 8px; align-items: center; }
-.loading { padding: 40px; text-align: center; color: var(--muted); }
+.loading { padding: 4px 0; color: var(--muted); }
+.loadnote { text-align: center; margin-top: 12px; }
+/* Skeleton: grey shapes of what is coming, with a soft shimmer. */
+.sk { background: linear-gradient(90deg, #e9ebe4 0%, #f5f6f1 50%, #e9ebe4 100%); background-size: 200% 100%; border-radius: 8px; animation: gs-shimmer 1.3s ease-in-out infinite; }
+.skrow { align-items: center; }
+.skgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.skcard { background: var(--surface); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); }
+@keyframes gs-shimmer { from { background-position: 100% 0 } to { background-position: -100% 0 } }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Offline bar at the top of the app. */
+.netbar { position: fixed; top: 0; left: 0; right: 0; max-width: 480px; margin: 0 auto; z-index: 30; min-height: calc(32px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: center; gap: 8px; padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px; background: #3b3b35; color: #fff; font-size: 13.5px; text-align: center; }
+.netbar.ok { background: var(--green); }
+html.netbar-on { --net-h: calc(32px + env(safe-area-inset-top, 0px)); }
+html.netbar-on .phone { padding-top: var(--net-h); }
+html.netbar-on .appbar { top: var(--net-h); }
 
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom, 0px));

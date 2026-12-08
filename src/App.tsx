@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HashRouter, MemoryRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useApp, useWards } from './lib/app';
-import { LoadError } from './components/ui';
+import { LoadError, OfflineBar } from './components/ui';
 import { DriverLive } from './components/DriverLive';
 import { resetDemo } from './data/demo';
 import { ConsentStep, LanguageStep, LoginStep, PincodeStep, ProfileStep, Splash, VillageStep } from './screens/Onboarding';
@@ -152,6 +152,7 @@ function Shell() {
           <button onClick={() => { resetDemo(); location.reload(); }}>{L('Reset', 'Reset')}</button>
         </div>
       )}
+      <OfflineBar />
       {isAdmin && profile ? body : <div className="phone"><DriverLive>{body}</DriverLive></div>}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
       <div id="recaptcha" />

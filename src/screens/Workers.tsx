@@ -157,8 +157,8 @@ export function ProviderProfile() {
   const [confirmBlock, setConfirmBlock] = useState(false);
   // Shops / sellers have their own running total.
   const [shopStat, reloadStat] = useLoad(() => api.getRatingStats('shop', [uid]).then((s) => s[uid] ?? { sum: 0, count: 0 }).catch(() => ({ sum: 0, count: 0 })), [uid]);
-  if (p === undefined) return <Screen title=""><Loading /></Screen>;
-  if (p === null) return <Screen title=""><Empty text={L('ഈ ആളെ കണ്ടെത്താനായില്ല.', 'This person was not found.')} /></Screen>;
+  if (p === undefined) return <Screen title=""><Loading kind="detail" /></Screen>;
+  if (p === null) return <Screen title=""><Empty text={L('ഈ ആളെ കണ്ടെത്താനായില്ല. ഇവർ ഗ്രാമസേവ വിട്ടതാകാം.', 'This person was not found. They may have left Gramaseva.')}><Link to="/services" className="btn">{L('മറ്റു പണിക്കാരെ കാണുക', 'See other workers')}</Link></Empty></Screen>;
   const free = isFree(p);
   const dist = village && hasPoint(village) ? km(village, p) : 0;
 

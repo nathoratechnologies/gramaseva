@@ -8,7 +8,7 @@ import { OrdersCard } from './Orders';
 import { DeliveryCard } from './Delivery';
 import { CartBar, ProductCard, loadProducts, useCartAdd } from './Store';
 import { useApp, useLoad } from '../lib/app';
-import { BottomNav, Hills, NEWS_ICON, Screen } from '../components/ui';
+import { BottomNav, Hills, NEWS_ICON, Screen, Skeleton } from '../components/ui';
 import { LiveOrderCard } from './Track';
 import { LiveRideCard } from './Ride';
 import { CAT_LABEL, isFree, timeAgo } from '../lib/util';
@@ -73,7 +73,14 @@ export function Home() {
           <div className="stack-lg">
             {matches.length > 0 && <div className="chips">{matches.map((c) => <button key={c} className="chip on" onClick={() => go(c)}>{pair(CAT_LABEL[c])} →</button>)}</div>}
             {prodHits.length > 0 && <div className="hscroll">{prodHits.map((l) => <ProductCard key={l.id} l={l} width={150} qty={qtyOf(l.id)} onAdd={(d) => add(l, d)} onRemoved={reloadProducts} />)}</div>}
-            {matches.length === 0 && prodHits.length === 0 && <p className="muted small">{L('ഒന്നും കിട്ടിയില്ല. താഴെയുള്ള വിഭാഗങ്ങൾ നോക്കുക.', 'No match. Try the sections below.')}</p>}
+            {matches.length === 0 && prodHits.length === 0 && (
+              <div className="stack" style={{ gap: 8 }}>
+                <p className="muted small">{L(`"${q.trim()}" കിട്ടിയില്ല. ഇവയിൽ ഒന്ന് നോക്കൂ:`, `Nothing for "${q.trim()}". Try one of these:`)}</p>
+                <div className="chips">
+                  {(['plumbing', 'electrical', 'auto', 'supermarket'] as Category[]).map((c) => <button key={c} className="chip" onClick={() => go(c)}>{pair(CAT_LABEL[c])} →</button>)}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -100,6 +107,10 @@ export function Home() {
         <MyShopCard />
         <AdStrip />
 
+        {products === undefined && (<>
+          <span className="section">{L('ദിവസവും വേണ്ടത്', 'Daily needs')}</span>
+          <Skeleton kind="row" />
+        </>)}
         {daily.length > 0 && (<>
           <div className="row between"><span className="section">{L('ദിവസവും വേണ്ടത്', 'Daily needs')}</span><Link to="/store" className="link small">{L('എല്ലാം കാണുക ›', 'See all ›')}</Link></div>
           <div className="hscroll">

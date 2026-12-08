@@ -57,7 +57,7 @@ export function NewsList() {
           </Link>
         );
       })}
-      {news && list.length === 0 && <Empty text={L('ഈ വിഭാഗത്തിൽ വാർത്തകളില്ല.', 'No news in this section.')} />}
+      {news && list.length === 0 && <Empty text={L('ഈ വിഭാഗത്തിൽ ഇതുവരെ വാർത്തകളില്ല. നിങ്ങൾക്ക് അറിയുന്ന വാർത്ത അയക്കാം.', 'No news in this section yet. You can send news you know about.')}><Link to="/news/suggest" className="btn">{L('വാർത്ത അയക്കുക', 'Send news')}</Link></Empty>}
     </Screen>
   );
 }
@@ -66,8 +66,8 @@ export function NewsDetail() {
   const { id = '' } = useParams();
   const { api, L, lang, pair, toast } = useApp();
   const [n] = useLoad(() => api.getNews(id), [id]);
-  if (n === undefined) return <Screen title=""><Loading /></Screen>;
-  if (n === null) return <Screen title=""><Empty text={L('ഈ വാർത്ത കണ്ടെത്താനായില്ല.', 'This news item was not found.')} /></Screen>;
+  if (n === undefined) return <Screen title=""><Loading kind="detail" /></Screen>;
+  if (n === null) return <Screen title=""><Empty text={L('ഈ വാർത്ത കണ്ടെത്താനായില്ല. ഇത് നീക്കം ചെയ്തതാകാം.', 'This news item was not found. It may have been removed.')}><Link to="/news" className="btn">{L('എല്ലാ വാർത്തകളും', 'All news')}</Link></Empty></Screen>;
   const { Icon, bg } = NEWS_ICON[n.category];
   const text = `${n.title}\n\n${n.body}\n\n— ഗ്രാമസേവ`;
 

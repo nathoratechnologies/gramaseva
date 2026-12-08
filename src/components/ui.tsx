@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Armchair, Briefcase, BusFront, Croissant, Footprints, Gem, Pencil, Pill, Sailboat, Shirt, ShoppingBag, ShoppingCart, Smartphone, Store, Truck, UtensilsCrossed, Wrench, Bus, Car, CarTaxiFront, ClipboardList, Droplet, Flame, Flower2, Hammer, House, Landmark,
-  MessageCircle, PartyPopper, Phone, Sprout, Star, TreePalm, User, Wheat, Zap, ZapOff, Tag, type LucideIcon,
+  MessageCircle, PartyPopper, AlertTriangle, Wifi, WifiOff, Phone, Sprout, Star, TreePalm, User, Wheat, Zap, ZapOff, Tag, type LucideIcon,
 } from 'lucide-react';
 import { useApp } from '../lib/app';
 import type { Category, NewsCat } from '../types';
@@ -173,10 +173,84 @@ export function CallWhatsApp({ phone, text }: { phone: string; text?: string }) 
   );
 }
 
-export const Loading = () => {
+/** True while the phone has a network connection; updates when it drops or comes back. */
+export function useOnline() {
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  return online;
+}
+
+/** True once `ms` have passed since the component appeared (used to say "taking longer than usual"). */
+function useAfter(ms: number) {
+  const [done, setDone] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setDone(true), ms); return () => clearTimeout(t); }, [ms]);
+  return done;
+}
+
+/** Grey shapes of what is coming. `list` = rows of cards, `grid` = product tiles, `detail` = one page. */
+export function Skeleton({ kind = 'list', rows = 3 }: { kind?: 'list' | 'grid' | 'detail' | 'row'; rows?: number }) {
+  if (kind === 'detail') {
+    return (
+      <div className="stack" aria-hidden>
+        <div className="sk" style={{ height: 180, borderRadius: 16 }} />
+        <div className="sk" style={{ height: 26, width: '45%' }} />
+        <div className="sk" style={{ height: 16, width: '80%' }} />
+        <div className="sk" style={{ height: 16, width: '60%' }} />
+        <div className="sk" style={{ height: 52, borderRadius: 14, marginTop: 8 }} />
+      </div>
+    );
+  }
+  if (kind === 'grid' || kind === 'row') {
+    return (
+      <div className={kind === 'row' ? 'hscroll' : 'skgrid'} aria-hidden>
+        {Array.from({ length: kind === 'row' ? 3 : rows * 2 }, (_, i) => (
+          <div key={i} className="skcard" style={kind === 'row' ? { width: 150, flex: 'none' } : undefined}>
+            <div className="sk" style={{ height: 96, borderRadius: 12 }} />
+            <div className="sk" style={{ height: 14, width: '80%' }} />
+            <div className="sk" style={{ height: 14, width: '50%' }} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="stack" aria-hidden>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="card skrow">
+          <div className="sk" style={{ width: 52, height: 52, borderRadius: 14, flex: 'none' }} />
+          <div className="grow stack" style={{ gap: 8 }}>
+            <div className="sk" style={{ height: 16, width: `${70 - i * 12}%` }} />
+            <div className="sk" style={{ height: 13, width: `${45 + i * 8}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Loading state: the shape of what is coming, and an honest note when it is slow or the phone is offline. */
+export function Loading({ kind = 'list', rows }: { kind?: 'list' | 'grid' | 'detail' | 'row'; rows?: number }) {
   const { L } = useApp();
-  return <div className="loading">{L('ലോഡ് ചെയ്യുന്നു…', 'Loading…')}</div>;
-};
+  const slow = useAfter(8000);
+  const online = useOnline();
+  return (
+    <div className="loading" role="status" aria-live="polite">
+      <span className="sr-only">{L('ലോഡ് ചെയ്യുന്നു…', 'Loading…')}</span>
+      <Skeleton kind={kind} rows={rows} />
+      {!online ? (
+        <p className="small muted loadnote">{L('Internet ഇല്ല. കണക്ഷൻ കിട്ടുമ്പോൾ തനിയെ ലോഡ് ആകും.', "You're offline. This will load by itself when you're back online.")}</p>
+      ) : slow && (
+        <p className="small muted loadnote">{L('Network പതുക്കെയാണ്, കുറച്ചുകൂടി സമയം എടുക്കുന്നു…', 'Slow network. This is taking a little longer than usual…')}</p>
+      )}
+    </div>
+  );
+}
 
 export function Empty({ icon, text, children }: { icon?: ReactNode; text: string; children?: ReactNode }) {
   return (
@@ -190,10 +264,51 @@ export function Empty({ icon, text, children }: { icon?: ReactNode; text: string
 
 export function LoadError({ retry }: { retry: () => void }) {
   const { L } = useApp();
+  const online = useOnline();
+  // Try again by itself as soon as the connection comes back.
+  useEffect(() => {
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [retry]);
   return (
-    <div className="notice bad" role="alert">
-      <span className="grow">{L('വിവരങ്ങൾ എടുക്കാൻ പറ്റിയില്ല. Internet ഉണ്ടോ എന്ന് നോക്കുക.', "Couldn't load. Check your internet connection.")}</span>
-      <button className="link" onClick={retry}>{L('വീണ്ടും', 'Retry')}</button>
+    <div className={'notice ' + (online ? 'bad' : 'warn')} role="alert">
+      {online ? <AlertTriangle size={20} aria-hidden style={{ flex: 'none' }} /> : <WifiOff size={20} aria-hidden style={{ flex: 'none' }} />}
+      <span className="grow">
+        {online
+          ? L('വിവരങ്ങൾ എടുക്കാൻ പറ്റിയില്ല. നിങ്ങളുടെ data എല്ലാം സുരക്ഷിതമാണ്, വീണ്ടും ശ്രമിക്കൂ.', "Couldn't load this. Nothing you saved is lost. Please try again.")
+          : L('Internet ഇല്ല. കണക്ഷൻ വന്നാൽ തനിയെ വീണ്ടും ശ്രമിക്കും.', "You're offline. We'll try again by ourselves when you're back online.")}
+      </span>
+      <button className="link" onClick={retry}>{L('വീണ്ടും ശ്രമിക്കുക', 'Try again')}</button>
+    </div>
+  );
+}
+
+/** Thin bar at the top while the phone is offline, and a short "back online" note when it returns. */
+export function OfflineBar() {
+  const { L } = useApp();
+  const online = useOnline();
+  const [back, setBack] = useState(false);
+  const [wasOff, setWasOff] = useState(false);
+  useEffect(() => {
+    if (!online) { setWasOff(true); setBack(false); return; }
+    if (!wasOff) return;
+    setBack(true);
+    const t = setTimeout(() => { setBack(false); setWasOff(false); }, 3000);
+    return () => clearTimeout(t);
+  }, [online, wasOff]);
+  const show = !online || back;
+  // Push the page down while the bar shows, so it never covers the title bar.
+  useEffect(() => {
+    document.documentElement.classList.toggle('netbar-on', show);
+    return () => document.documentElement.classList.remove('netbar-on');
+  }, [show]);
+  if (!show) return null;
+  return (
+    <div className={'netbar' + (online ? ' ok' : '')} role="status" aria-live="polite">
+      {online ? <Wifi size={16} aria-hidden /> : <WifiOff size={16} aria-hidden />}
+      {online
+        ? L('Internet തിരിച്ചു വന്നു', 'Back online')
+        : L('Internet ഇല്ല · കണ്ടതെല്ലാം ഇവിടെ തന്നെയുണ്ട്, cart സേവ് ആണ്', "You're offline · what's on screen stays, your cart is saved")}
     </div>
   );
 }

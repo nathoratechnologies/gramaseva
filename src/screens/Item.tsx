@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useApp, useLoad } from '../lib/app';
 import { CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { BlockButton } from '../components/Block';
@@ -15,8 +15,8 @@ export function ItemPage() {
   const [l, reload, err] = useLoad(() => api.getListing(id), [id]);
   const [stat, reloadStat] = useLoad(() => api.getRatingStats('item', [id]).then((s) => s[id] ?? null).catch(() => null), [id]);
   if (err) return <Screen title=""><LoadError retry={reload} /></Screen>;
-  if (l === undefined) return <Screen title=""><Loading /></Screen>;
-  if (l === null) return <Screen title=""><Empty text={L('ഈ സാധനം ഇപ്പോൾ ഇല്ല.', 'This item is no longer available.')} /></Screen>;
+  if (l === undefined) return <Screen title=""><Loading kind="detail" /></Screen>;
+  if (l === null) return <Screen title=""><Empty text={L('ഈ സാധനം ഇപ്പോൾ ഇല്ല. വിറ്റുപോയതോ വിൽക്കുന്നയാൾ മാറ്റിയതോ ആകാം.', 'This item is no longer available. It may be sold or taken down by the seller.')}><Link to="/market" className="btn">{L('മറ്റു സാധനങ്ങൾ കാണുക', 'See other items')}</Link></Empty></Screen>;
   const own = l.sellerUid === profile?.uid;
   const label = ITEM_LABEL[l.category];
   return (

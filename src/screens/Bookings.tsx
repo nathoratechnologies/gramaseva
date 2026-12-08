@@ -28,8 +28,8 @@ export function BookingStatusScreen() {
   const [b, setB] = useState<Booking | null | undefined>(undefined);
   useEffect(() => api.watchBooking(id, setB), [api, id]);
 
-  if (b === undefined) return <Screen title=""><Loading /></Screen>;
-  if (b === null) return <Screen title=""><Empty text={L('ബുക്കിംഗ് കണ്ടെത്താനായില്ല.', 'Booking not found.')} /></Screen>;
+  if (b === undefined) return <Screen title=""><Loading kind="detail" /></Screen>;
+  if (b === null) return <Screen title=""><Empty text={L('ഈ ബുക്കിംഗ് കണ്ടെത്താനായില്ല. ഇത് റദ്ദാക്കിയതാകാം.', "We couldn't find this booking. It may have been cancelled.")}><Link to="/bookings" className="btn">{L('എന്റെ ബുക്കിംഗുകൾ', 'My bookings')}</Link></Empty></Screen>;
 
   const head: Record<BookingStatus, [JSX.Element, string, string]> = {
     requested: [<Clock size={48} />, L(`${b.providerName}-ന്റെ മറുപടി കാത്തിരിക്കുന്നു`, `Waiting for ${b.providerName}`), L('മറുപടി വൈകിയാൽ നേരിട്ട് വിളിക്കാം.', 'If there is no reply soon, call them directly.')],
@@ -136,7 +136,7 @@ export function RateBooking() {
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  if (!b || !profile) return <Screen title=""><Loading /></Screen>;
+  if (!b || !profile) return <Screen title=""><Loading kind="detail" /></Screen>;
   async function send() {
     setBusy(true);
     try {

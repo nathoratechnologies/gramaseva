@@ -154,7 +154,7 @@ export function Store() {
         </nav>
         <main className="pgrid-wrap">
           {err && <LoadError retry={reload} />}
-          {!list && !err && <Loading />}
+          {!list && !err && <Loading kind="grid" />}
           <div className="pgrid">
             {rows.map((l) => <ProductCard key={l.id} l={l} qty={qtyOf(l.id)} onAdd={(d) => add(l, d)} onRemoved={reload} />)}
           </div>

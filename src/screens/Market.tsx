@@ -197,7 +197,9 @@ export function Market() {
       ))}
       {rows.some(({ x }) => isBig(x.category)) && <p className="muted small center">{L('വീട്, സ്ഥലം, വാഹനം: ആധാരം, RC, ബിൽ എന്നിവ നേരിട്ട് കണ്ട് ഉറപ്പാക്കിയ ശേഷം മാത്രം പണം കൊടുക്കുക. മുൻകൂർ പണം അയയ്ക്കരുത്.', 'House, land, vehicles: pay only after seeing the deed, RC or bill in person. Never send money in advance.')}</p>}
       {list && rows.length === 0 && (
-        <Empty icon={<ShoppingBasket size={28} />} text={q || sel || kind ? L('ഇതിൽ ഒന്നും കിട്ടിയില്ല. മറ്റൊരു വിഭാഗമോ വാക്കോ നോക്കൂ.', 'Nothing found. Try another category or word.') : L('ഇവിടെ ഇതുവരെ ഒന്നുമില്ല. താഴെയുള്ള പച്ച button അമർത്തി നിങ്ങൾക്ക് വിൽക്കാനുള്ളത് ചേർക്കൂ.', 'Nothing here yet. Tap the green button below to add something.')} />
+        <Empty icon={<ShoppingBasket size={28} />} text={q || sel || kind ? L('ഇതിൽ ഒന്നും കിട്ടിയില്ല. മറ്റൊരു വിഭാഗമോ വാക്കോ നോക്കൂ.', 'Nothing found. Try another category or word.') : L('ഇവിടെ ഇതുവരെ ഒന്നുമില്ല. താഴെയുള്ള പച്ച button അമർത്തി നിങ്ങൾക്ക് വിൽക്കാനുള്ളത് ചേർക്കൂ.', 'Nothing here yet. Tap the green button below to add something.')}>
+          {(q || sel || kind) && <button className="btn outline" onClick={() => { setQ(''); setKind(''); if (sel) nav('/market'); }}>{L('തിരച്ചിൽ മായ്ക്കുക', 'Clear search')}</button>}
+        </Empty>
       )}
       <div style={{ height: 56 }} aria-hidden />
       <Link to={`/market/sell${sel ? `?cat=${sel}` : ''}`} className="fab"><Plus size={22} aria-hidden /> {L('വിൽക്കാൻ / വാടകയ്ക്ക് ഇടുക', 'Sell or rent out')}</Link>
@@ -583,7 +585,7 @@ export function Pay() {
   const [busy, setBusy] = useState(false);
   if (!profile) return null;
   if (isPlayApp()) return <Screen title="Pay"><div className="notice">{L('ഈ app-ൽ നിന്ന് പണമടയ്ക്കാൻ പറ്റില്ല.', 'Payments are not available in this app.')}</div></Screen>;
-  if (!settings) return <Screen title="Pay"><Loading /></Screen>;
+  if (!settings) return <Screen title="Pay"><Loading kind="detail" /></Screen>;
   const fee = purpose === 'ad' ? settings.adFee : purpose === 'delivery' ? settings.deliveryFee : settings.sellerFee;
   const amount = fee * weeks;
   const note = `Gramaseva ${purpose} ${weeks}w`;

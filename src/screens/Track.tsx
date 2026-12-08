@@ -84,8 +84,8 @@ export function TrackDelivery() {
     return p;
   }, [d]);
 
-  if (d === undefined) return <Screen title={L('ഡെലിവറി ട്രാക്ക്', 'Track delivery')}><Loading /></Screen>;
-  if (d === null) return <Screen title={L('ഡെലിവറി ട്രാക്ക്', 'Track delivery')}><Empty text={L('ഈ ഡെലിവറി കാണാൻ പറ്റിയില്ല.', "Couldn't open this delivery.")} /></Screen>;
+  if (d === undefined) return <Screen title={L('ഡെലിവറി ട്രാക്ക്', 'Track delivery')}><Loading kind="detail" /></Screen>;
+  if (d === null) return <Screen title={L('ഡെലിവറി ട്രാക്ക്', 'Track delivery')}><Empty text={L('ഈ ഡെലിവറി കാണാൻ പറ്റിയില്ല. ഇത് തീർന്നതോ റദ്ദാക്കിയതോ ആകാം.', "Couldn't open this delivery. It may be finished or cancelled.")}><Link to="/orders" className="btn">{L('എന്റെ ഓർഡറുകൾ', 'My orders')}</Link></Empty></Screen>;
 
   const st = DSTATUS[d.status];
   const step = STEPS.indexOf(d.status);
