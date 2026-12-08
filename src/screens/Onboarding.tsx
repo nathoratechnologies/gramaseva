@@ -1,15 +1,15 @@
 import { loginEmail } from '../lib/owner';
 import { DISCLAIMER } from '../lib/store';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, Clock, Delete, Lock, MessageCircle, Smartphone } from 'lucide-react';
+import { ArrowLeft, Check, Clock, Delete, Lock, MessageCircle, Search, Smartphone, X } from 'lucide-react';
 import type { WaLogin } from '../data/api';
 import { useApp } from '../lib/app';
-import { Hills, Logo, Screen } from '../components/ui';
+import { Hills, Loading, Logo, Screen } from '../components/ui';
 import { DEMO_OTP } from '../data/demo';
 import { getPosition, type Place } from '../lib/geo';
 import { hasPoint } from '../lib/util';
-import { panchayatKey, panchayatName, type Panchayat } from '../lib/panchayat';
+import { norm, panchayatKey, panchayatName, roleLabel, type Panchayat } from '../lib/panchayat';
 import { PanchayatChooser } from './Panchayats';
 import type { Consent, UserProfile, Village, Ward } from '../types';
 import { PIN_RE, cleanPin, lookupPincode, pinFields, type PinInfo } from '../lib/pincode';
@@ -494,6 +494,19 @@ export function LoginStep() {
   );
 }
 
+/** "Step 2 of 4" and a bar, at the top of each signup screen. */
+export function StepBar({ step, of = 4 }: { step: number; of?: number }) {
+  const { L } = useApp();
+  return (
+    <div className="stack" style={{ gap: 6 }} aria-label={L(`ഘട്ടം ${step} / ${of}`, `Step ${step} of ${of}`)}>
+      <span className="muted small" style={{ fontWeight: 600 }}>{L(`ഘട്ടം ${step} / ${of}`, `Step ${step} of ${of}`)}</span>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${of}, minmax(0, 1fr))`, gap: 6 }} aria-hidden>
+        {Array.from({ length: of }, (_, i) => <span key={i} style={{ height: 6, borderRadius: 3, background: i < step ? 'var(--green)' : 'var(--line)' }} />)}
+      </div>
+    </div>
+  );
+}
+
 export function ConsentStep({ initial, onDone, back }: { initial?: Consent; onDone: (c: Consent) => void; back?: boolean }) {
   const { L } = useApp();
   const [c, setC] = useState<Consent>(initial ?? { showContact: true, showPhoto: true, notify: true, at: 0 });
@@ -504,6 +517,7 @@ export function ConsentStep({ initial, onDone, back }: { initial?: Consent; onDo
   ];
   return (
     <Screen title={L('നിങ്ങളുടെ സ്വകാര്യത', 'Your privacy')} back={back ?? false}>
+      {!back && <StepBar step={1} />}
       <div className="row" style={{ justifyContent: 'center' }}>
         <span style={{ width: 80, height: 80, borderRadius: 40, background: 'var(--green-soft)', display: 'grid', placeItems: 'center', color: 'var(--green)' }}>
           <Lock size={36} aria-hidden />
@@ -567,6 +581,8 @@ export function VillageStep({ current, onDone, back }: { current?: string; onDon
 
   return (
     <Screen title={L('നിങ്ങളുടെ പഞ്ചായത്ത്', 'Your panchayat')} back={back ?? false}>
+      {!back && <StepBar step={2} />}
+      {!back && <h2 className="h2" style={{ margin: 0 }}>{L('നിങ്ങൾ എവിടെയാണ് താമസിക്കുന്നത്?', 'Where do you live?')}</h2>}
       <p className="muted" style={{ fontSize: 15 }}>{L('നിങ്ങളുടെ സ്വന്തം (home) പഞ്ചായത്ത് തിരഞ്ഞെടുക്കുക. മറ്റ് പഞ്ചായത്തുകളിലെ ആളുകളെയും പിന്നീട് എപ്പോൾ വേണമെങ്കിലും കാണാം.', 'Choose your own (home) panchayat. You can look at other panchayats any time later.')}</p>
 
       {place ? (
@@ -588,16 +604,16 @@ export function VillageStep({ current, onDone, back }: { current?: string; onDon
           <button className="link" style={{ alignSelf: 'center' }} onClick={() => setPlace(null)}>{L('ലിസ്റ്റിലേക്ക് തിരികെ', 'Back to the list')}</button>
         </div>
       ) : (
-        <PanchayatChooser selected={sel?.key} onPick={setSel} onNotFound={(p) => { setTypedPlace(!hasPoint(p)); setPlace(p); }} />
+        <PanchayatChooser selected={sel?.key} onPick={setSel} onConfirm={back ? undefined : (p) => onDone(p.main)} onNotFound={(p) => { setTypedPlace(!hasPoint(p)); setPlace(p); }} />
       )}
 
       {!place && (
         <button className="link" style={{ alignSelf: 'center' }} onClick={() => { setTypedPlace(true); setPlace({ lat: 0, lng: 0, district: '', districtEn: '', panchayat: '', panchayatEn: '', village: '', villageEn: '' }); }}>
-          {L('എന്റെ പഞ്ചായത്ത് ലിസ്റ്റിൽ ഇല്ല', 'My panchayat is not listed')}
+          {L('എന്റെ പഞ്ചായത്ത് ലിസ്റ്റിൽ ഇല്ല', "My panchayat isn't listed")}
         </button>
       )}
       <div className="spacer" />
-      {!place && <button className="btn block" disabled={!sel} onClick={() => sel && onDone(sel.main)}>
+      {!place && back && <button className="btn block" disabled={!sel} onClick={() => sel && onDone(sel.main)}>
         {sel ? L(`തുടരുക — ${panchayatName(sel.main, 'ml')}`, `Continue — ${panchayatName(sel.main, 'en')}`) : L('തുടരുക', 'Continue')}
       </button>}
       {!place && back && <button className="link" style={{ alignSelf: 'center' }} onClick={() => onDone(null)}>{L('മാറ്റമില്ലാതെ തിരികെ', 'Go back without changing')}</button>}
@@ -605,7 +621,7 @@ export function VillageStep({ current, onDone, back }: { current?: string; onDon
   );
 }
 
-export function ProfileStep({ draft, needPhone, wards, onDone }: { draft: Partial<UserProfile>; needPhone?: boolean; wards?: Ward[]; onDone: (name: string, ward: string, wantsProvider: boolean, phone: string, pin: PinValue) => void }) {
+export function ProfileStep({ draft, needPhone, wards, hideWard, onDone }: { draft: Partial<UserProfile>; needPhone?: boolean; wards?: Ward[]; hideWard?: boolean; onDone: (name: string, ward: string, wantsProvider: boolean, phone: string, pin: PinValue) => void }) {
   const { L, lang } = useApp();
   const [name, setName] = useState(draft.name ?? '');
   const [ph, setPh] = useState('');
@@ -616,6 +632,7 @@ export function ProfileStep({ draft, needPhone, wards, onDone }: { draft: Partia
   const [pin, setPin] = useState<PinValue | null>(null);
   return (
     <Screen title={L('നിങ്ങളെക്കുറിച്ച്', 'About you')} back={false}>
+      <StepBar step={hideWard ? 4 : 3} of={hideWard ? 4 : 3} />
       <div className="field">
         <label htmlFor="name">{L('പേര്', 'Name')}</label>
         <input id="name" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={L('ഉദാ: രാജൻ കെ.', 'e.g. Rajan K.')} autoComplete="name" />
@@ -630,7 +647,7 @@ export function ProfileStep({ draft, needPhone, wards, onDone }: { draft: Partia
           <span className="muted small">{L('പണിക്കാർക്കും ഡ്രൈവർമാർക്കും നിങ്ങളെ വിളിക്കാൻ.', 'So workers and drivers can call you.')}</span>
         </div>
       )}
-      <div className="field">
+      {!hideWard && <div className="field">
         <label htmlFor="ward">{wards?.length ? L('നിങ്ങളുടെ വാർഡ്', 'Your ward') : L('വാർഡ് നമ്പർ (വേണമെങ്കിൽ)', 'Ward number (optional)')}</label>
         {wards?.length ? (
           <select id="ward" className="input" value={ward} onChange={(e) => setWard(e.target.value)}>
@@ -638,7 +655,7 @@ export function ProfileStep({ draft, needPhone, wards, onDone }: { draft: Partia
             {[...wards].sort((a, b) => (lang === 'ml' ? a.name.localeCompare(b.name, 'ml') : a.nameEn.localeCompare(b.nameEn))).map((w) => <option key={w.no} value={String(w.no)}>{lang === 'ml' ? w.name : w.nameEn} — {w.member}</option>)}
           </select>
         ) : <input id="ward" className="input" inputMode="numeric" value={ward} onChange={(e) => setWard(e.target.value)} placeholder="7" />}
-      </div>
+      </div>}
       <PincodeField onChange={setPin} />
       <button className="card tap" onClick={() => setProv(!prov)} role="checkbox" aria-checked={prov} style={{ outline: '2px solid var(--yellow)' }}>
         <span className={'check' + (prov ? ' on' : '')}>{prov && <Check size={18} />}</span>
@@ -649,6 +666,72 @@ export function ProfileStep({ draft, needPhone, wards, onDone }: { draft: Partia
       </button>
       <div className="spacer" />
       <button className="btn block" disabled={name.trim().length < 2 || !phOk || !pin} onClick={() => pin && onDone(name.trim(), ward.trim(), prov, needPhone ? '+91' + phDigits : '', pin)}>{L('സേവ് ചെയ്യുക', 'Save')}</button>
+    </Screen>
+  );
+}
+
+/** Step 3: pick a ward from the list, by its name, number or the member's name. Can be skipped. */
+export function WardStep({ village, initial, onDone, onBack }: { village: Village; initial?: string; onDone: (ward: string) => void; onBack: () => void }) {
+  const { L, lang } = useApp();
+  const [q, setQ] = useState('');
+  const [ward, setWard] = useState(initial ?? '');
+  const wards = useMemo(() => [...(village.wards ?? [])].sort((a, b) => a.no - b.no), [village.wards]);
+  const t = q.trim();
+  const n = norm(t);
+  const list = !t ? wards : wards.filter((w) => String(w.no) === t.replace(/\D/g, '') || [w.name, w.nameEn, w.member].some((s) => s && (s.toLowerCase().includes(t.toLowerCase()) || (!!n && norm(s).includes(n)))));
+  const byMember = !!t && list.length > 0 && list.every((w) => ![w.name, w.nameEn].some((s) => norm(s).includes(n)) && String(w.no) !== t);
+  const chosen = wards.find((w) => String(w.no) === ward);
+  const nameOf = (w: Ward) => (lang === 'ml' ? `${w.name} · ${w.nameEn}` : `${w.nameEn} · ${w.name}`);
+  return (
+    <Screen title={L('നിങ്ങളുടെ വാർഡ്', 'Your ward')} back={false}>
+      <StepBar step={3} />
+      <h2 className="h2" style={{ margin: 0 }}>{L('ഏതാണ് നിങ്ങളുടെ വാർഡ്?', 'Which ward is yours?')}</h2>
+      <div className="row nowrap between" style={{ background: 'var(--green-soft)', borderRadius: 12, padding: '4px 4px 4px 12px', gap: 8 }}>
+        <span className="small" style={{ color: 'var(--green-dark)' }}><b>{panchayatName(village, lang)}</b> · {(lang === 'en' && village.districtEn) || village.district}</span>
+        <button className="link" style={{ minHeight: 40, padding: '0 12px' }} onClick={onBack}>{L('മാറ്റുക', 'Change')}</button>
+      </div>
+      {!village.wards?.length ? (
+        <Loading rows={4} />
+      ) : (<>
+        <label className="input row nowrap" htmlFor="wsearch" style={{ minHeight: 52, gap: 10 }}>
+          <Search size={20} color="var(--grey)" aria-hidden />
+          <input id="wsearch" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('വാർഡിന്റെ പേര്, നമ്പർ, മെമ്പറുടെ പേര്', "Ward name, number or member's name")}
+            style={{ border: 0, outline: 0, flex: 1, minWidth: 0, fontSize: 16, background: 'transparent' }} />
+          {q && <button className="iconbtn" aria-label={L('മായ്ക്കുക', 'Clear')} onClick={() => setQ('')} style={{ width: 40, height: 40 }}><X size={18} /></button>}
+        </label>
+        {!t && <span className="muted small" style={{ marginTop: -6 }}>{L('ഉറപ്പില്ലേ? വീട്ടുകരം രസീതിലും വോട്ടർ ഐഡിയിലും വാർഡ് ഉണ്ടാകും.', "Not sure? It's on your house tax receipt or voter ID card.")}</span>}
+        {t && list.length > 0 && <span className="section" style={{ margin: 0 }}>{L(`${list.length} വാർഡ്`, `${list.length} ward${list.length > 1 ? 's' : ''}`)}{byMember ? L(' · മെമ്പറുടെ പേരിൽ', " · found by member's name") : ''}</span>}
+        {list.map((w) => {
+          const on = String(w.no) === ward;
+          return (
+            <button key={w.no} className="card tap" aria-pressed={on} onClick={() => setWard(on ? '' : String(w.no))} style={{ padding: '10px 12px', gap: 12, outline: on ? '2px solid var(--green)' : undefined }}>
+              <span className="num" style={{ width: 42, height: 42, borderRadius: 12, flex: 'none', display: 'grid', placeItems: 'center', fontSize: 18, fontWeight: 800, background: on ? 'var(--green)' : '#f1f1ec', color: on ? '#fff' : 'var(--ink)' }}>{w.no}</span>
+              <span className="stack grow" style={{ gap: 0, textAlign: 'left' }}>
+                <b>{nameOf(w)}</b>
+                <span className="muted small">{w.role && w.role !== 'Member' ? roleLabel(w.role, lang) : L('മെമ്പർ', 'Member')}: {w.member}</span>
+              </span>
+              {on && <Check size={24} color="var(--green)" aria-label={L('തിരഞ്ഞെടുത്തു', 'Chosen')} />}
+            </button>
+          );
+        })}
+        {t && list.length === 0 && (
+          <div className="card col" style={{ gap: 6 }}>
+            <b>{L(`"${t}" എന്ന വാർഡ് ഇല്ല`, `No ward matches "${t}"`)}</b>
+            <span className="muted small">{L(`${panchayatName(village, lang)}-ൽ 1 മുതൽ ${wards.length} വരെ വാർഡുകളുണ്ട്. വാർഡ് നമ്പർ നോക്കൂ, അല്ലെങ്കിൽ പഞ്ചായത്ത് ശരിയാണോ എന്ന് നോക്കൂ.`, `${panchayatName(village, lang)} has wards 1 to ${wards.length}. Try the ward number, or check you picked the right panchayat.`)}</span>
+            <div className="row" style={{ gap: 16 }}>
+              <button className="link" onClick={() => setQ('')}>{L(`എല്ലാ ${wards.length} വാർഡും കാണുക`, `See all ${wards.length} wards`)}</button>
+              <button className="link" onClick={onBack}>{L('പഞ്ചായത്ത് മാറ്റുക', 'Change panchayat')}</button>
+            </div>
+          </div>
+        )}
+      </>)}
+      <div className="spacer" />
+      <div className="stack" style={{ position: 'sticky', bottom: 0, background: 'var(--bg)', padding: '10px 0 4px', gap: 2 }}>
+        <button className="btn block" disabled={!chosen} onClick={() => onDone(ward)}>
+          {chosen ? L(`തുടരുക · വാർഡ് ${chosen.no}, ${chosen.name}`, `Continue · Ward ${chosen.no}, ${chosen.nameEn}`) : L('വാർഡ് തിരഞ്ഞെടുത്ത് തുടരുക', 'Choose your ward to continue')}
+        </button>
+        <button className="link" style={{ alignSelf: 'center', minHeight: 44, color: 'var(--muted)' }} onClick={() => onDone('')}>{L('എന്റെ വാർഡ് അറിയില്ല · പിന്നീട് ചേർക്കാം', "I don't know my ward · skip for now")}</button>
+      </div>
     </Screen>
   );
 }

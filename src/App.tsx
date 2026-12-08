@@ -4,7 +4,7 @@ import { useApp, useWards } from './lib/app';
 import { LoadError, OfflineBar } from './components/ui';
 import { DriverLive } from './components/DriverLive';
 import { resetDemo } from './data/demo';
-import { ConsentStep, LanguageStep, LoginStep, PincodeStep, ProfileStep, Splash, VillageStep } from './screens/Onboarding';
+import { ConsentStep, LanguageStep, LoginStep, PincodeStep, ProfileStep, Splash, VillageStep, WardStep } from './screens/Onboarding';
 import { Emergency, Home } from './screens/Home';
 import { NewsDetail, NewsList, SuggestNews } from './screens/News';
 import { MoreWorks } from './screens/Workers';
@@ -39,12 +39,17 @@ function Onboarding() {
   const nav = useNavigate();
   const [consent, setConsent] = useState<Consent | null>(null);
   const [villageId, setVillageId] = useState<string | undefined>(undefined);
+  const [ward, setWard] = useState<string | undefined>(undefined); // undefined = not asked yet
   useWards(villageId);
   if (!authUser) return null;
   if (!consent) return <ConsentStep onDone={setConsent} />;
-  if (villageId === undefined) return <VillageStep onDone={(v) => setVillageId(v?.id ?? '')} />;
+  if (villageId === undefined) return <VillageStep onDone={(v) => { setVillageId(v?.id ?? ''); setWard(undefined); }} />;
+  const village = villages.find((v) => v.id === villageId);
+  // Panchayats with a ward list get their own ward screen; others type a ward number on the next screen.
+  const hasWards = !!(village && (village.wards?.length || village.wardCount));
+  if (village && hasWards && ward === undefined) return <WardStep village={village} onBack={() => setVillageId(undefined)} onDone={setWard} />;
   return (
-    <ProfileStep draft={{}} needPhone={!authUser.phone} wards={villages.find((v) => v.id === villageId)?.wards} onDone={async (name, ward, wantsProvider, typedPhone, pin) => {
+    <ProfileStep draft={{ ward: ward ?? '' }} hideWard={hasWards} needPhone={!authUser.phone} wards={village?.wards} onDone={async (name, ward, wantsProvider, typedPhone, pin) => {
       try {
         await api.saveProfile({
           uid: authUser.uid, name, phone: authUser.phone || typedPhone, ...(authUser.email ? { email: authUser.email.toLowerCase() } : {}), villageId, ...(ward ? { ward } : {}), ...pin, lang, role: 'user',
