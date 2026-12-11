@@ -4,6 +4,7 @@ import { ShoppingBasket, Ambulance, Bike, BusFront, ChevronDown, ChevronRight, F
 import { inWard, listPanchayatNews, panchayatName, wardLabel } from '../lib/panchayat';
 import { LocalTiles } from './Local';
 import { AdStrip } from './Market';
+import { RentalsCard } from './Rent';
 import { OrdersCard } from './Orders';
 import { DeliveryCard } from './Delivery';
 import { CartBar, ProductCard, loadProducts, useCartAdd } from './Store';
@@ -103,6 +104,7 @@ export function Home() {
         )}
 
         <OrdersCard />
+        <RentalsCard />
         <DeliveryCard />
         <MyShopCard />
         <AdStrip />
@@ -131,6 +133,15 @@ export function Home() {
           <span className="grow stack" style={{ gap: 0 }}>
             <b>{L('വാങ്ങാം · വിൽക്കാം · വാടക', 'Buy · Sell · Rent')}</b>
             <span className="muted small">{L('വീട്, സ്ഥലം, കാർ, ബൈക്ക്, മൊബൈൽ, പാൽ, പച്ചക്കറി…', 'House, land, car, bike, mobile, milk, vegetables…')}</span>
+          </span>
+          <ChevronRight size={22} color="var(--grey)" aria-hidden />
+        </Link>
+
+        <Link to="/market?kind=rent" className="card">
+          <span className="qic" style={{ background: '#fdf3d7', color: '#9a6a00', width: 44, height: 44, fontSize: 22 }} aria-hidden>🛠️</span>
+          <span className="grow stack" style={{ gap: 0 }}>
+            <b>{L('പണിയായുധങ്ങളും മെഷീനുകളും വാടകയ്ക്ക്', 'Rent tools and machines')}</b>
+            <span className="muted small">{L('ഏണി, ഡ്രിൽ, കോൺക്രീറ്റ് മിക്സർ, ടില്ലർ, ജനറേറ്റർ…', 'Ladder, drill, concrete mixer, tiller, generator…')}</span>
           </span>
           <ChevronRight size={22} color="var(--grey)" aria-hidden />
         </Link>

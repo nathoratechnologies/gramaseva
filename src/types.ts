@@ -316,13 +316,18 @@ export interface Complaint {
 // ---------- Market: residents sell / rent / ask to buy (milk, eggs, rental items…) ----------
 export type ListingKind = 'sell' | 'rent' | 'buy';
 export const LISTING_KINDS: ListingKind[] = ['sell', 'rent', 'buy'];
-export type ListingCat = 'property' | 'car' | 'bike' | 'mobile' | 'electronics' | 'furniture' | 'milk' | 'egg' | 'vegetable' | 'fruit' | 'fish' | 'meat' | 'homefood' | 'plants' | 'animals' | 'rental' | 'used' | 'itemother';
+export type ListingCat = 'property' | 'car' | 'bike' | 'mobile' | 'electronics' | 'furniture' | 'milk' | 'egg' | 'vegetable' | 'fruit' | 'fish' | 'meat' | 'homefood' | 'plants' | 'animals' | 'tools' | 'machines' | 'rental' | 'used' | 'itemother';
 /** Big things: houses, land, vehicles, phones… Bought by talking to the seller, never through the shop cart or delivery. */
 export const BIG_CATS: ListingCat[] = ['property', 'car', 'bike', 'mobile', 'electronics', 'furniture'];
 export const isBig = (c: ListingCat) => BIG_CATS.includes(c);
-export const LISTING_CATS: ListingCat[] = [...BIG_CATS, 'milk', 'egg', 'vegetable', 'fruit', 'fish', 'meat', 'homefood', 'plants', 'animals', 'rental', 'used', 'itemother'];
-/** Things people rent out: no milk, fish, plants or animals here. */
-export const RENT_CATS: ListingCat[] = ['property', 'car', 'bike', 'electronics', 'furniture', 'rental', 'itemother'];
+export const LISTING_CATS: ListingCat[] = [...BIG_CATS, 'milk', 'egg', 'vegetable', 'fruit', 'fish', 'meat', 'homefood', 'plants', 'animals', 'tools', 'machines', 'rental', 'used', 'itemother'];
+/** Workers' tools and machines (drill, ladder, concrete mixer, tiller, generator…), mostly rented out by the day or hour. */
+export const TOOL_CATS: ListingCat[] = ['tools', 'machines'];
+export const isTool = (c: ListingCat) => TOOL_CATS.includes(c);
+/** Big things, tools and machines get up to 4 photos; everything else one. */
+export const manyPhotos = (c: ListingCat) => isBig(c) || isTool(c);
+/** Things people rent out: no milk, fish, plants or animals here. Tools and machines come first. */
+export const RENT_CATS: ListingCat[] = [...TOOL_CATS, 'property', 'car', 'bike', 'electronics', 'furniture', 'rental', 'itemother'];
 /** Categories that make sense for this kind of ad (all of them for sell / want to buy). */
 export const catsFor = (kind: ListingKind | '') => (kind === 'rent' ? RENT_CATS : LISTING_CATS);
 export interface Listing {
@@ -349,6 +354,8 @@ export interface Listing {
   /** Details asked for big things, e.g. { year: '2019', km: '45000' } (see SPECS in Market.tsx). */
   specs?: Record<string, string>;
   active: boolean;
+  /** Tools / machines for rent: how many of this the owner has (booking by date and time checks this). */
+  qty?: number;
   inStock?: boolean; // store: false = "out of stock"
   shopName?: string;
   lat?: number; // pick-up place, for the delivery charge
@@ -550,3 +557,35 @@ export function roleText(u: Pick<UserProfile, 'role' | 'position'>, lang: 'ml' |
   if (u.role === 'coordinator') { const p = POSITION_LABEL[u.position ?? 'member']; return lang === 'ml' ? p[0] : p[1]; }
   return lang === 'ml' ? 'സാധാരണ user' : 'User';
 }
+
+// ---------- Booking tools and machines by date / time ----------
+export type RentalStatus = 'requested' | 'accepted' | 'declined' | 'cancelled' | 'out' | 'returned';
+/** Requests and accepted bookings hold units; the rest free them. */
+export const HOLDING: RentalStatus[] = ['requested', 'accepted', 'out'];
+/** A booking of a tool / machine for a period. Private to the owner and the renter. */
+export interface Rental {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  villageId: string;
+  ownerUid: string;
+  ownerName: string;
+  ownerPhone: string;
+  renterUid: string;
+  renterName: string;
+  renterPhone: string;
+  qty: number;
+  start: number; // ms
+  end: number; // ms (exclusive)
+  by: 'day' | 'hour';
+  price: number; // ₹ per unit per day / hour (0 = ask)
+  total: number; // ₹ for all units and the whole period (0 = ask)
+  note?: string;
+  /** The owner blocked these units for a booking made outside the app. */
+  offline?: boolean;
+  status: RentalStatus;
+  createdAt: number;
+  updatedAt: number;
+}
+/** The public part of a rental (id = rental id): only when and how many, so everyone can see what is free. */
+export type RentalHold = Pick<Rental, 'id' | 'listingId' | 'ownerUid' | 'qty' | 'start' | 'end' | 'status'>;

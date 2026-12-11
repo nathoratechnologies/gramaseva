@@ -14,7 +14,7 @@ import type { Api } from './api';
 import { byNewest } from './api';
 import type {
   Booking, News, Provider, Report, Review, RoleRequest, UserProfile, Village, Contact, Timing, BloodDonor, Complaint,
-  Listing, Seller, Ad, Payment, PaySettings, Enquiry, DeliveryBoy, Delivery, OrderReview, RatingStat,
+  Listing, Rental, RentalHold, Seller, Ad, Payment, PaySettings, Enquiry, DeliveryBoy, Delivery, OrderReview, RatingStat,
 } from '../types';
 import { DEFAULT_PAY, WEEK, directReviewId, handOver } from '../types';
 import { pushOff, pushOn, pushSend } from './push';
@@ -647,6 +647,26 @@ export function createFirebaseApi(): Api {
       return r.sort((a, b) => b.updatedAt - a.updatedAt);
     },
 
+    async createRental(r) {
+      const ref = doc(collection(db, 'rentals'));
+      const b = writeBatch(db);
+      b.set(ref, r);
+      b.set(doc(db, 'rentalHolds', ref.id), { listingId: r.listingId, ownerUid: r.ownerUid, qty: r.qty, start: r.start, end: r.end, status: r.status });
+      await b.commit();
+      return ref.id;
+    },
+    async listRentalHolds(listingId) {
+      return many<RentalHold>('rentalHolds', where('listingId', '==', listingId));
+    },
+    async listRentals(by, uid) {
+      return (await many<Rental>('rentals', where(by, '==', uid))).sort((a, b) => a.start - b.start);
+    },
+    async setRentalStatus(id, status) {
+      const b = writeBatch(db);
+      b.update(doc(db, 'rentals', id), { status, updatedAt: Date.now() });
+      b.update(doc(db, 'rentalHolds', id), { status });
+      await b.commit();
+    },
     async createEnquiry(e) {
       await addDoc(collection(db, 'enquiries'), e);
     },

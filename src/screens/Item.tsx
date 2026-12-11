@@ -4,7 +4,9 @@ import { CallWhatsApp, Empty, LoadError, Loading, Screen } from '../components/u
 import { BlockButton } from '../components/Block';
 import { StatStars } from '../components/near';
 import { ITEM_LABEL, Photos, Specs, priceText } from './Market';
-import { isBig } from '../types';
+import { isBig, isTool } from '../types';
+import { BookButton } from './Rent';
+import { bookable } from '../lib/rental';
 import { OrderButton } from './Orders';
 import { PageReviews } from './Reviews';
 
@@ -33,7 +35,9 @@ export function ItemPage() {
         {l.note && <span>{l.note}</span>}
       </div>
       {!own && <CallWhatsApp phone={l.phone} text={L(`നമസ്കാരം, ഗ്രാമസേവയിൽ "${l.title}" കണ്ടു.`, `Hello, I saw "${l.title}" on Gramaseva.`)} />}
-      {l.kind !== 'buy' && l.inStock !== false && !isBig(l.category) && <OrderButton to={l.sellerUid} kind="listing" listingId={l.id} />}
+      <BookButton l={l} />
+      {l.kind !== 'buy' && l.inStock !== false && !isBig(l.category) && !bookable(l) && <OrderButton to={l.sellerUid} kind="listing" listingId={l.id} {...(l.kind === 'rent' ? { label: L('വാടകയ്ക്ക് ചോദിക്കുക', 'Ask to rent') } : {})} />}
+      {isTool(l.category) && l.kind === 'rent' && <p className="muted small">{L('എടുക്കുമ്പോൾ പ്രവർത്തിപ്പിച്ച് നോക്കുക. ഡെപ്പോസിറ്റ്, തിരിച്ചു കൊടുക്കേണ്ട സമയം, ഇന്ധനം ആര് എന്നിവ മുൻകൂട്ടി ഉറപ്പിക്കുക.', 'Test it when you pick it up. Agree on the deposit, return time and who pays for fuel first.')}</p>}
       {isBig(l.category) && <p className="muted small">{L('ആധാരം, RC, ബിൽ എന്നിവ നേരിട്ട് കണ്ട് ഉറപ്പാക്കിയ ശേഷം മാത്രം പണം കൊടുക്കുക. മുൻകൂർ പണം അയയ്ക്കരുത്.', 'Pay only after seeing the deed, RC or bill in person. Never send money in advance.')}</p>}
       <BlockButton big uid={l.sellerUid} name={l.shopName || l.sellerName} />
       <PageReviews kind="item" id={l.id} name={l.title} own={own} onDone={reloadStat} />

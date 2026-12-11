@@ -6,7 +6,7 @@ import { BottomNav, Empty, LoadError, Loading, Screen } from '../components/ui';
 import { HomeLocation } from '../components/HomeLocation';
 import { km } from '../lib/util';
 import { StatStars } from '../components/near';
-import { LISTING_CATS, isBig, ORDER_FREQS, deliveryCharge, sellerActive, type Listing, type ListingCat, type OrderFreq, type RatingStat } from '../types';
+import { LISTING_CATS, isBig, isTool, ORDER_FREQS, deliveryCharge, sellerActive, type Listing, type ListingCat, type OrderFreq, type RatingStat } from '../types';
 import { ITEM_LABEL, usePay } from './Market';
 import { FREQ_LABEL } from './Orders';
 
@@ -52,7 +52,7 @@ export type Product = Listing & { stat?: RatingStat };
 
 /** Products that can be bought now: priced "sell" items from sellers whose period is active. */
 export async function loadProducts(api: ReturnType<typeof useApp>['api'], reachIds: string[]): Promise<Product[]> {
-  const all = (await api.listListings(reachIds)).filter((l) => l.kind === 'sell' && l.price > 0 && l.active !== false && !isBig(l.category));
+  const all = (await api.listListings(reachIds)).filter((l) => l.kind === 'sell' && l.price > 0 && l.active !== false && !isBig(l.category) && !isTool(l.category));
   const sellers = await api.listSellers([...new Set(all.map((l) => l.sellerUid))]);
   const ok = new Set(sellers.filter((s) => sellerActive(s)).map((s) => s.uid));
   const rows = all.filter((l) => ok.has(l.sellerUid));
@@ -126,7 +126,7 @@ export function Store() {
   const [list, reload, err] = useLoad(() => loadProducts(api, reachIds), [reachIds.join(',')]);
   const rows = useMemo(() => (list ?? []).filter((l) => (!cat || l.category === cat)
     && (!q.trim() || `${l.title} ${l.shopName ?? ''} ${l.sellerName} ${ITEM_LABEL[l.category][0]} ${ITEM_LABEL[l.category][1]}`.toLowerCase().includes(q.trim().toLowerCase()))), [list, cat, q]);
-  const cats = LISTING_CATS.filter((c) => c !== 'rental' && (list ?? []).some((l) => l.category === c));
+  const cats = LISTING_CATS.filter((c) => c !== 'rental' && !isTool(c) && (list ?? []).some((l) => l.category === c));
 
   return (
     <>

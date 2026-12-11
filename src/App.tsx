@@ -26,6 +26,7 @@ import { ChangePin, ChangePincode, ChangeVillage, DeleteData, PrivacyScreen, Pro
 import { AdminApp } from './admin/Admin';
 import { PanchayatPeople, PanchayatPicker, WardList } from './screens/Panchayats';
 import { BloodDonors, BloodForm, ContactForm, DirectoryList, TimingForm, Timings } from './screens/Local';
+import { MyRentals, RentBook } from './screens/Rent';
 import type { Consent } from './types';
 
 const Router = import.meta.env.VITE_ROUTER === 'memory' ? MemoryRouter : HashRouter;
@@ -122,6 +123,8 @@ function Shell() {
         <Route path="/item/:id" element={<ItemPage />} />
         <Route path="/market/report" element={<ReportListing />} />
         <Route path="/market/my" element={<MyMarket />} />
+        <Route path="/rent/:id" element={<RentBook />} />
+        <Route path="/rentals" element={<MyRentals />} />
         <Route path="/ads/new" element={<AdForm />} />
         <Route path="/pay" element={<Pay />} />
         <Route path="/business" element={<Business />} />

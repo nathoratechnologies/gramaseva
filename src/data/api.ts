@@ -2,7 +2,7 @@ import type {
   Lang, RoleRequest,
   Booking, BookingStatus, Category, News, Provider, ProviderStatus, Report, Review, Role,
   UserProfile, Village, VillageStats, Complaint, Contact, ContactKind, Timing, BloodDonor,
-  Listing, Seller, Ad, Payment, OrderReview, OrderReviewKind, RatingStat, PaySettings, Enquiry, EnquiryReply, DeliveryBoy, Delivery, StaffLogin, StaffPosition,
+  Listing, Rental, RentalHold, RentalStatus, Seller, Ad, Payment, OrderReview, OrderReviewKind, RatingStat, PaySettings, Enquiry, EnquiryReply, DeliveryBoy, Delivery, StaffLogin, StaffPosition,
 } from '../types';
 
 /**
@@ -163,6 +163,14 @@ export interface Api {
   decidePayment(p: Payment, approve: boolean, byName: string): Promise<void>;
   /** Owner records money received by hand (cash / outside the app) and applies it at once. */
   recordCash(p: Omit<Payment, 'id' | 'status'>, byName: string): Promise<void>;
+
+  // Booking tools and machines by date / time
+  /** Saves the private booking and its public hold together. */
+  createRental(r: Omit<Rental, 'id'>): Promise<string>;
+  /** When and how many units of a listing are booked (no names or phones). */
+  listRentalHolds(listingId: string): Promise<RentalHold[]>;
+  listRentals(by: 'ownerUid' | 'renterUid', uid: string): Promise<Rental[]>;
+  setRentalStatus(id: string, status: RentalStatus): Promise<void>;
 
   // Orders / enquiries
   createEnquiry(e: Omit<Enquiry, 'id'>): Promise<void>;

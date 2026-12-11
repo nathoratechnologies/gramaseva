@@ -470,6 +470,48 @@ service cloud.firestore {
         || isOwner() || isAdminOf(resource.data.villageId));
       allow delete: if signedIn() && (resource.data.sellerUid == request.auth.uid || isOwner() || isAdminOf(resource.data.villageId));
     }
+    // Booking tools / machines by date and time. The booking (names, phones) is private to the owner and the renter;
+    // rentalHolds/{same id} keeps only when and how many, so everyone can see which units are free.
+    function rentalOk(r) {
+      let l = get(/databases/$(database)/documents/listings/$(r.listingId)).data;
+      return l.sellerUid == r.ownerUid && l.kind == 'rent' && l.category in ['tools', 'machines']
+        && r.qty is int && r.qty >= 1 && r.qty <= l.get('qty', 1)
+        && r.start is number && r.end is number && r.start < r.end && r.end - r.start <= 31 * 86400000
+        && r.by in ['day', 'hour'] && r.listingTitle is string && r.listingTitle.size() <= 80
+        && (!('note' in r) || (r.note is string && r.note.size() <= 300));
+    }
+    match /rentals/{id} {
+      allow read: if signedIn() && (resource.data.renterUid == request.auth.uid || resource.data.ownerUid == request.auth.uid);
+      allow create: if hasProfile() && request.resource.data.renterUid == request.auth.uid && rentalOk(request.resource.data)
+        && (
+          // A resident asks to book someone else's item…
+          (request.resource.data.status == 'requested' && request.resource.data.ownerUid != request.auth.uid
+            && !blockedBy(request.resource.data.ownerUid) && !('offline' in request.resource.data))
+          // …or the owner blocks units for a booking made outside the app.
+          || (request.resource.data.status == 'accepted' && request.resource.data.ownerUid == request.auth.uid && request.resource.data.offline == true)
+        )
+        && getAfter(/databases/$(database)/documents/rentalHolds/$(id)).data.status == request.resource.data.status;
+      allow update: if signedIn() && changed().hasOnly(['status', 'updatedAt'])
+        && getAfter(/databases/$(database)/documents/rentalHolds/$(id)).data.status == request.resource.data.status
+        && (
+          (resource.data.ownerUid == request.auth.uid && (
+            (resource.data.status == 'requested' && request.resource.data.status in ['accepted', 'declined'])
+            || (resource.data.status == 'accepted' && request.resource.data.status in ['out', 'returned', 'cancelled'])
+            || (resource.data.status == 'out' && request.resource.data.status == 'returned')))
+          || (resource.data.renterUid == request.auth.uid && resource.data.status in ['requested', 'accepted'] && request.resource.data.status == 'cancelled')
+        );
+    }
+    function holdMatches(id, h) {
+      let r = getAfter(/databases/$(database)/documents/rentals/$(id)).data;
+      return h.listingId == r.listingId && h.ownerUid == r.ownerUid && h.qty == r.qty && h.start == r.start && h.end == r.end && h.status == r.status
+        && (r.renterUid == request.auth.uid || r.ownerUid == request.auth.uid);
+    }
+    match /rentalHolds/{id} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['listingId', 'ownerUid', 'qty', 'start', 'end', 'status'])
+        && !exists(/databases/$(database)/documents/rentals/$(id)) && holdMatches(id, request.resource.data);
+      allow update: if signedIn() && changed().hasOnly(['status']) && holdMatches(id, request.resource.data);
+    }
     // Extra photos of a listing (id = listing id), read only when the item is opened.
     match /listingPhotos/{id} {
       allow read: if true;

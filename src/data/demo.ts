@@ -2,7 +2,7 @@
 import type { Api } from './api';
 import { byNewest } from './api';
 import { makeSeed, type SeedData } from './seed';
-import type { Booking, Provider, RoleRequest, UserProfile, Contact, Timing, BloodDonor, Complaint, Listing, Seller, Ad, Payment, PaySettings, Enquiry, DeliveryBoy, Delivery, OrderReview, RatingStat } from '../types';
+import type { Booking, Provider, RoleRequest, UserProfile, Contact, Timing, BloodDonor, Complaint, Listing, Rental, Seller, Ad, Payment, PaySettings, Enquiry, DeliveryBoy, Delivery, OrderReview, RatingStat } from '../types';
 import { DEFAULT_PAY, WEEK, directReviewId, handOver } from '../types';
 import type { AuthUser } from './api';
 
@@ -32,8 +32,8 @@ export function createDemoApi(): Api {
     if (s) session = JSON.parse(s);
   } catch { /* ignore */ }
 
-  type Extra = { contacts: Contact[]; timings: Timing[]; donors: BloodDonor[]; complaints: Complaint[]; listings: Listing[]; sellers: Seller[]; ads: Ad[]; payments: Payment[]; pay: PaySettings; enquiries: Enquiry[]; boys: DeliveryBoy[]; deliveries: Delivery[]; orderReviews: OrderReview[] };
-  let extra: Extra = { contacts: [], timings: [], donors: [], complaints: [], listings: [], sellers: [], ads: [], payments: [], pay: { ...DEFAULT_PAY, upiId: 'demo@upi' }, enquiries: [], boys: [], deliveries: [], orderReviews: [] };
+  type Extra = { rentals: Rental[]; contacts: Contact[]; timings: Timing[]; donors: BloodDonor[]; complaints: Complaint[]; listings: Listing[]; sellers: Seller[]; ads: Ad[]; payments: Payment[]; pay: PaySettings; enquiries: Enquiry[]; boys: DeliveryBoy[]; deliveries: Delivery[]; orderReviews: OrderReview[] };
+  let extra: Extra = { rentals: [], contacts: [], timings: [], donors: [], complaints: [], listings: [], sellers: [], ads: [], payments: [], pay: { ...DEFAULT_PAY, upiId: 'demo@upi' }, enquiries: [], boys: [], deliveries: [], orderReviews: [] };
   try { const e = localStorage.getItem(KEY + '-extra'); if (e) extra = { ...extra, ...JSON.parse(e) }; } catch { /* ignore */ }
   const saveExtra = () => { try { localStorage.setItem(KEY + '-extra', JSON.stringify(extra)); } catch { /* ignore */ } };
 
@@ -472,6 +472,12 @@ export function createDemoApi(): Api {
       extra.listings = [...extra.listings.filter((x) => x.id !== lid), { ...l, id: lid } as Listing];
       saveExtra();
     },
+    async createRental(r) { const rid = id(); extra.rentals = [...extra.rentals, { ...r, id: rid }]; saveExtra(); return wait(rid); },
+    async listRentalHolds(lid) {
+      return wait(extra.rentals.filter((r) => r.listingId === lid).map(({ id: rid, listingId, ownerUid, qty, start, end, status }) => ({ id: rid, listingId, ownerUid, qty, start, end, status })));
+    },
+    async listRentals(by, uid) { return wait(extra.rentals.filter((r) => r[by] === uid).sort((a, b) => a.start - b.start)); },
+    async setRentalStatus(rid, status) { extra.rentals = extra.rentals.map((r) => (r.id === rid ? { ...r, status, updatedAt: Date.now() } : r)); saveExtra(); },
     async deleteListing(lid) { extra.listings = extra.listings.filter((x) => x.id !== lid); saveExtra(); },
     async listLiveAds(villageIds) {
       return wait(extra.ads.filter((a) => a.status === 'live' && a.until > Date.now() && villageIds.includes(a.villageId)).sort(byNewest));

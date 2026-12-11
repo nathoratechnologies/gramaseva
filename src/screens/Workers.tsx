@@ -47,6 +47,13 @@ export function Services() {
         ))}
       </div>
       <Link to="/work/register" className="muted small center">{L('നിങ്ങളുടെ തൊഴിൽ ലിസ്റ്റിൽ ഇല്ലേ? "മറ്റുള്ളവ" തിരഞ്ഞെടുത്ത് സ്വന്തം തൊഴിൽ ചേർക്കാം →', 'Your work not listed? Choose "Others" and add your own →')}</Link>
+      <Link to="/market?kind=rent" className="card">
+        <span aria-hidden style={{ fontSize: 26 }}>🛠️</span>
+        <span className="grow stack" style={{ gap: 0 }}>
+          <b>{L('പണിയായുധമോ മെഷീനോ വാടകയ്ക്ക് വേണോ?', 'Need a tool or machine on rent?')}</b>
+          <span className="muted small">{L('പണിക്കാരുടെ ഡ്രിൽ, മിക്സർ, ടില്ലർ, ജനറേറ്റർ… ദിവസ / മണിക്കൂർ വാടകയ്ക്ക്', "Workers' drills, mixers, tillers, generators… by the day or hour")}</span>
+        </span>
+      </Link>
       {freeCount !== undefined && (
         <div className="notice"><span className="dot" style={{ marginTop: 6 }} />{L(`ഇപ്പോൾ ${freeCount} പണിക്കാർ ഫ്രീ ആണ്`, `${freeCount} workers are free right now`)}</div>
       )}

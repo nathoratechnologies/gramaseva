@@ -97,6 +97,14 @@ export function ProviderDashboard() {
         <div className="card col" style={{ gap: 0 }}><b className="h2 num">{weekDone}</b><span className="muted small">{L('ഈ ആഴ്ച തീർത്ത പണി', 'Jobs done this week')}</span></div>
         <div className="card col" style={{ gap: 0 }}><b className="h2 num">{provider.ratingCount ? `${rating(provider).toFixed(1)} ★` : '—'}</b><span className="muted small">{L('റേറ്റിംഗ്', 'Rating')} ({provider.ratingCount})</span></div>
       </div>
+      <Link to="/market/sell?kind=rent&cat=tools" className="card">
+        <span aria-hidden style={{ fontSize: 26 }}>🛠️</span>
+        <span className="grow stack" style={{ gap: 0 }}>
+          <b>{L('നിങ്ങളുടെ പണിയായുധങ്ങൾ / മെഷീൻ വാടകയ്ക്ക് കൊടുക്കാം', 'Rent out your tools or machines')}</b>
+          <span className="muted small">{L('വെറുതെ ഇരിക്കുന്ന ദിവസങ്ങളിലും വരുമാനം. ആളുകൾ വിളിക്കുകയോ "വാടകയ്ക്ക് ചോദിക്കുക" അയയ്ക്കുകയോ ചെയ്യും.', 'Earn on days they sit idle. People call you or send "Ask to rent".')}</span>
+        </span>
+      </Link>
+      <Link to="/rentals?tab=owner" className="btn block outline">📅 {L('എന്റെ സാധനങ്ങളുടെ വാടക ബുക്കിംഗുകൾ', 'Rental bookings for my items')}</Link>
       <p className="section">{L('പുതിയ requests', 'New requests')} ({requests.length})</p>
       {!list && <Loading />}
       {requests.map((b) => (
